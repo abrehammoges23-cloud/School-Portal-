@@ -1,0 +1,317 @@
+{% extends "base.html" %}
+
+{% macro render_detailed_plan(plan) %}
+<div class="bg-slate-50 border-t border-slate-200 p-6 space-y-5">
+    <!-- Top Action Bar with Export Dropdown (PDF, Excel, CSV) -->
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-4 border-b border-slate-200">
+        <div>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-800 uppercase">
+                {{ plan.plan_type }} Lesson Plan
+            </span>
+            <h4 class="text-base font-black text-slate-800 mt-1">
+                {{ plan.subject }} — {{ plan.grade_level }} ({{ plan.sections }})
+            </h4>
+            <p class="text-xs text-slate-500">
+                Instructor: <strong>{{ plan.teacher_name }}</strong> &bull;
+                Semester: <strong>{{ plan.semester }}</strong> &bull;
+                Dates: <strong>{{ plan.start_date }} to {{ plan.end_date }}</strong>
+            </p>
+        </div>
+
+        <!-- Export Dropdown (PDF, Excel, CSV) -->
+        <div class="relative inline-block text-left">
+            <button type="button" onclick="toggleExportMenu('exportMenu_{{ plan.id }}')"
+                    class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-2">
+                <i class="fa-solid fa-file-export"></i>
+                <span>Export Plan</span>
+                <i class="fa-solid fa-chevron-down text-[10px]"></i>
+            </button>
+            <div id="exportMenu_{{ plan.id }}" class="export-dropdown-menu hidden origin-top-right absolute right-0 mt-2 w-44 rounded-xl shadow-lg bg-white ring-1 ring-slate-200 z-30 overflow-hidden">
+                <a href="/lesson-plans/{{ plan.id }}/export?format=pdf"
+                   class="flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-red-50 hover:text-red-700 transition">
+                    <i class="fa-solid fa-file-pdf text-red-600 w-4"></i>
+                    <span>Export as PDF</span>
+                </a>
+                <a href="/lesson-plans/{{ plan.id }}/export?format=xlsx"
+                   class="flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition border-t border-slate-100">
+                    <i class="fa-solid fa-file-excel text-emerald-600 w-4"></i>
+                    <span>Export as Excel</span>
+                </a>
+                <a href="/lesson-plans/{{ plan.id }}/export?format=csv"
+                   class="flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-sky-50 hover:text-sky-700 transition border-t border-slate-100">
+                    <i class="fa-solid fa-file-csv text-sky-600 w-4"></i>
+                    <span>Export as CSV</span>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    {% set d = plan.details %}
+    {% if plan.plan_type == 'DAILY' %}
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs bg-white p-4 rounded-xl border border-slate-200">
+        <div><span class="font-bold text-slate-500 uppercase block">Unit:</span> <span class="text-slate-800 font-semibold">{{ d.unit or '-' }}</span></div>
+        <div><span class="font-bold text-slate-500 uppercase block">Topic:</span> <span class="text-slate-800 font-semibold">{{ d.topic or '-' }}</span></div>
+        <div><span class="font-bold text-slate-500 uppercase block">Sub-Topic:</span> <span class="text-slate-800 font-semibold">{{ d.sub_topic or '-' }}</span></div>
+        <div><span class="font-bold text-slate-500 uppercase block">Period &amp; Duration:</span> <span class="text-slate-800">Period {{ d.period or '-' }} ({{ d.duration_minutes or '45' }} min)</span></div>
+        <div class="md:col-span-2"><span class="font-bold text-slate-500 uppercase block">Prerequisite Knowledge:</span> <span class="text-slate-800">{{ d.prerequisite_knowledge or '-' }}</span></div>
+        <div class="md:col-span-3"><span class="font-bold text-slate-500 uppercase block">Rationale:</span> <span class="text-slate-800">{{ d.rationale or '-' }}</span></div>
+        <div class="md:col-span-3"><span class="font-bold text-slate-500 uppercase block">Specific Objectives:</span> <span class="text-slate-800">{{ d.specific_objectives or '-' }}</span></div>
+    </div>
+
+    {% if d.stages %}
+    <div class="overflow-x-auto bg-white rounded-xl border border-slate-200">
+        <table class="w-full text-left border-collapse text-xs">
+            <thead>
+                <tr class="bg-slate-100 text-slate-700 uppercase">
+                    <th class="p-3 border-b">Stage</th>
+                    <th class="p-3 border-b">Teacher Activity</th>
+                    <th class="p-3 border-b">Student Activity</th>
+                    <th class="p-3 border-b">Methodology</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+                {% for key, label in [('starter', 'Starter / Intro'), ('main', 'Main Lesson'), ('plenary', 'Plenary / Conclusion')] %}
+                {% set st = d.stages.get(key, {}) %}
+                <tr>
+                    <td class="p-3 font-bold text-slate-800">{{ label }} ({{ st.time or '' }})</td>
+                    <td class="p-3 text-slate-700">{{ st.teacher_activity or '-' }}</td>
+                    <td class="p-3 text-slate-700">{{ st.student_activity or '-' }}</td>
+                    <td class="p-3 text-slate-600">{{ st.methodology or '-' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs bg-white p-4 rounded-xl border border-slate-200">
+        <div><span class="font-bold text-slate-500 uppercase block">Teaching Aids:</span> <span class="text-slate-800">{{ d.teaching_aids or '-' }}</span></div>
+        <div><span class="font-bold text-slate-500 uppercase block">Assessment &amp; Evaluation:</span> <span class="text-slate-800">{{ d.assessment_evaluation or '-' }}</span></div>
+        <div><span class="font-bold text-slate-500 uppercase block">Homework / Assignment:</span> <span class="text-slate-800">{{ d.homework_assignment or '-' }}</span></div>
+        <div><span class="font-bold text-slate-500 uppercase block">Learner Support:</span> <span class="text-slate-800">{{ d.learner_support or '-' }}</span></div>
+        <div class="md:col-span-2"><span class="font-bold text-slate-500 uppercase block">Teacher Reflection:</span> <span class="text-slate-800">{{ d.teacher_reflection or '-' }}</span></div>
+    </div>
+
+    {% elif plan.plan_type == 'WEEKLY' %}
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs bg-white p-4 rounded-xl border border-slate-200">
+        <div><span class="font-bold text-slate-500 uppercase block">Week Number:</span> <span class="text-slate-800 font-semibold">{{ d.week_number or '-' }}</span></div>
+        <div class="md:col-span-2"><span class="font-bold text-slate-500 uppercase block">Unit Title:</span> <span class="text-slate-800 font-semibold">{{ d.unit_title or '-' }}</span></div>
+        <div class="md:col-span-3"><span class="font-bold text-slate-500 uppercase block">Weekly Objectives:</span> <span class="text-slate-800">{{ d.weekly_objectives or '-' }}</span></div>
+    </div>
+
+    <div class="overflow-x-auto bg-white rounded-xl border border-slate-200">
+        <table class="w-full text-left border-collapse text-xs">
+            <thead>
+                <tr class="bg-slate-100 text-slate-700 uppercase">
+                    <th class="p-3 border-b">Day</th>
+                    <th class="p-3 border-b">Period</th>
+                    <th class="p-3 border-b">Unit / Topic</th>
+                    <th class="p-3 border-b">Objectives</th>
+                    <th class="p-3 border-b">Methods &amp; Activities</th>
+                    <th class="p-3 border-b">Aids &amp; Assessment</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+                {% for item in d.daily_breakdown or [] %}
+                <tr>
+                    <td class="p-3 font-bold text-slate-800">{{ item.day }}</td>
+                    <td class="p-3 text-slate-700">{{ item.period or '-' }}</td>
+                    <td class="p-3 text-slate-700">{{ item.unit_topic or '-' }}</td>
+                    <td class="p-3 text-slate-700">{{ item.objectives or '-' }}</td>
+                    <td class="p-3 text-slate-700">{{ item.methods_activities or '-' }}</td>
+                    <td class="p-3 text-slate-700">{{ item.aids_assessment or '-' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% elif plan.plan_type == 'ANNUAL' %}
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs bg-white p-4 rounded-xl border border-slate-200">
+        <div><span class="font-bold text-slate-500 uppercase block">Total Annual Periods:</span> <span class="text-slate-800 font-semibold">{{ d.total_annual_periods or '-' }}</span></div>
+        <div class="md:col-span-2"><span class="font-bold text-slate-500 uppercase block">References:</span> <span class="text-slate-800">{{ d.textbook_references or '-' }}</span></div>
+        <div class="md:col-span-3"><span class="font-bold text-slate-500 uppercase block">Course General Objectives:</span> <span class="text-slate-800">{{ d.course_general_objectives or '-' }}</span></div>
+    </div>
+
+    <div class="overflow-x-auto bg-white rounded-xl border border-slate-200">
+        <table class="w-full text-left border-collapse text-xs">
+            <thead>
+                <tr class="bg-slate-100 text-slate-700 uppercase">
+                    <th class="p-2.5 border-b">Semester</th>
+                    <th class="p-2.5 border-b">Month / Weeks</th>
+                    <th class="p-2.5 border-b">Unit &amp; Contents</th>
+                    <th class="p-2.5 border-b">Periods</th>
+                    <th class="p-2.5 border-b">General Objectives</th>
+                    <th class="p-2.5 border-b">Methods</th>
+                    <th class="p-2.5 border-b">Aids</th>
+                    <th class="p-2.5 border-b">Evaluation</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+                {% for u in d.units_schedule or [] %}
+                <tr>
+                    <td class="p-2.5 font-bold text-slate-800">{{ u.semester or '-' }}</td>
+                    <td class="p-2.5 text-slate-700">{{ u.month_weeks or '-' }}</td>
+                    <td class="p-2.5 text-slate-700">{{ u.unit_main_topic or '-' }}</td>
+                    <td class="p-2.5 text-slate-700">{{ u.periods or '-' }}</td>
+                    <td class="p-2.5 text-slate-700">{{ u.general_objectives or '-' }}</td>
+                    <td class="p-2.5 text-slate-700">{{ u.teaching_methods or '-' }}</td>
+                    <td class="p-2.5 text-slate-700">{{ u.teaching_aids or '-' }}</td>
+                    <td class="p-2.5 text-slate-700">{{ u.evaluation or '-' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</div>
+{% endmacro %}
+
+{% block title %}Submitted Lesson Plans - Admin Portal{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-6">
+
+    <!-- Header -->
+    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+            <div class="flex items-center gap-2 text-xs font-bold text-slate-400 uppercase mb-1">
+                <a href="/admin/lesson-plans" class="hover:text-indigo-600"><i class="fa-solid fa-arrow-left mr-1"></i>Lesson Plans Home</a>
+                <span>/</span>
+                <span class="text-indigo-600">Lesson Plans</span>
+            </div>
+            <h1 class="text-2xl font-black text-slate-800 tracking-tight">Submitted Faculty Lesson Plans</h1>
+            <p class="text-sm text-slate-500 mt-1">Select Grade Level, Section, and Semester, then click View to list matching lesson plans.</p>
+        </div>
+    </div>
+
+    <!-- Required Filter Gate: a. Grade Level, b. Sections, c. Semester + View Button -->
+    <form method="GET" action="/admin/lesson-plans/list" class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+        <input type="hidden" name="view" value="1">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-5 items-end">
+            <!-- a. Grade Level -->
+            <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                    a. Grade Level <span class="text-red-500">*</span>
+                </label>
+                <select name="grade_level" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                    <option value="">-- Select Grade Level --</option>
+                    {% for g in grades %}
+                    <option value="{{ g }}" {% if filters.grade_level == g %}selected{% endif %}>{{ g }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- b. Sections -->
+            <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                    b. Sections <span class="text-red-500">*</span>
+                </label>
+                <select name="section" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                    <option value="">-- Select Section --</option>
+                    <option value="ALL" {% if filters.section == 'ALL' %}selected{% endif %}>All Sections</option>
+                    {% for sec in sections %}
+                    <option value="{{ sec }}" {% if filters.section == sec %}selected{% endif %}>{{ sec }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- c. Semester (Semester One, Semester Two, Semester Three) -->
+            <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                    c. Semester <span class="text-red-500">*</span>
+                </label>
+                <select name="semester" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                    <option value="">-- Select Semester --</option>
+                    {% for sem in semesters %}
+                    <option value="{{ sem }}" {% if filters.semester == sem %}selected{% endif %}>{{ sem }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- View Button -->
+            <div>
+                <button type="submit" class="w-full px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-eye"></i>
+                    <span>View</span>
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Results List (Shown after clicking View) -->
+    {% if searched %}
+    <div class="space-y-3">
+        <div class="flex items-center justify-between px-1">
+            <h2 class="text-sm font-bold text-slate-700">
+                Matching Lesson Plans ({{ plans|length }}) — {{ filters.grade_level }} &bull; {{ filters.section }} &bull; {{ filters.semester }}
+            </h2>
+        </div>
+
+        {% for plan in plans %}
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <button type="button" onclick="toggleAdminPlanDetails('adminPlanBody_{{ plan.id }}', 'adminChevron_{{ plan.id }}')"
+                    class="w-full p-5 text-left hover:bg-slate-50/80 transition flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex flex-wrap items-center gap-3">
+                    <span class="px-2.5 py-1 rounded-lg text-xs font-black uppercase
+                        {% if plan.plan_type == 'DAILY' %}bg-indigo-100 text-indigo-800
+                        {% elif plan.plan_type == 'WEEKLY' %}bg-teal-100 text-teal-800
+                        {% else %}bg-emerald-100 text-emerald-800{% endif %}">
+                        {{ plan.plan_type }}
+                    </span>
+                    <div>
+                        <div class="font-bold text-slate-800 text-sm">
+                            {{ plan.teacher_name }} &mdash; <span class="text-indigo-700">{{ plan.subject }}</span>
+                        </div>
+                        <div class="text-xs text-slate-500 mt-0.5">
+                            {{ plan.grade_level }} ({{ plan.sections }}) &bull; {{ plan.semester }} &bull; {{ plan.start_date }} to {{ plan.end_date }}
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="text-xs text-slate-400">Submitted {{ plan.submitted_at }}</span>
+                    <i id="adminChevron_{{ plan.id }}" class="fa-solid fa-chevron-down text-slate-400 transition-transform"></i>
+                </div>
+            </button>
+
+            <div id="adminPlanBody_{{ plan.id }}" class="hidden">
+                {{ render_detailed_plan(plan) }}
+            </div>
+        </div>
+        {% else %}
+        <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-2">
+            <div class="w-12 h-12 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center text-xl mx-auto">
+                <i class="fa-solid fa-magnifying-glass"></i>
+            </div>
+            <h3 class="font-bold text-slate-700 text-base">No Lesson Plans Found</h3>
+            <p class="text-xs text-slate-500">No teachers have submitted lesson plans for {{ filters.grade_level }}, {{ filters.section }}, {{ filters.semester }} yet.</p>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+</div>
+
+<script>
+function toggleAdminPlanDetails(bodyId, chevronId) {
+    const body = document.getElementById(bodyId);
+    const chev = document.getElementById(chevronId);
+    if (body) body.classList.toggle('hidden');
+    if (chev) chev.classList.toggle('rotate-180');
+}
+
+function toggleExportMenu(menuId) {
+    document.querySelectorAll('.export-dropdown-menu').forEach(el => {
+        if (el.id !== menuId) el.classList.add('hidden');
+    });
+    const menu = document.getElementById(menuId);
+    if (menu) menu.classList.toggle('hidden');
+}
+
+document.addEventListener('click', function(e) {
+    if (!e.target.closest('.relative')) {
+        document.querySelectorAll('.export-dropdown-menu').forEach(el => el.classList.add('hidden'));
+    }
+});
+</script>
+{% endblock %}

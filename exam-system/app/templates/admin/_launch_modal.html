@@ -1,0 +1,315 @@
+<!-- Admin Launch & Schedule Exam Modal (Items 1, 2, 3 & 7) -->
+<div id="launchExamModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 border border-slate-200 max-h-[92vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-4">
+            <div class="flex items-center space-x-2">
+                <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+                    <i class="fa-solid fa-rocket"></i>
+                </div>
+                <h3 class="text-lg font-black text-slate-800">Configure & Launch Examination</h3>
+            </div>
+            <button onclick="document.getElementById('launchExamModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <p class="text-xs text-slate-500 mb-4">Select the target grade level, subject course, delivery mode, and student availability window.</p>
+
+        <form id="launchForm" action="" method="POST" class="space-y-4">
+            <!-- Selected Exam Paper -->
+            <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Target Examination Paper</label>
+                <div id="launchExamTitle" class="font-bold text-slate-800 text-sm p-3 bg-slate-50 rounded-xl border border-slate-200"></div>
+            </div>
+
+            <!-- Requirement 3 & 7: Dynamic Grade Level and Subject Selection Options -->
+            <div class="grid grid-cols-2 gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">
+                        <i class="fa-solid fa-graduation-cap text-indigo-600 mr-1"></i>Target Grade Level
+                    </label>
+                    <select name="target_grade_level" id="launchGradeLevel" onchange="filterCoursesByGrade()"
+                            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-bold bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <option value="ALL">All Grade Levels</option>
+                        {% for gr in all_grades %}
+                        <option value="{{ gr }}">{{ gr }}</option>
+                        {% endfor %}
+                    </select>
+                    <p class="text-[10px] text-slate-400 mt-1">Filters available subjects below.</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">
+                        <i class="fa-solid fa-book-bookmark text-emerald-600 mr-1"></i>Subject Course
+                    </label>
+                    <select name="course_id" id="launchCourseId"
+                            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-bold bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                        {% for c in all_courses %}
+                        <option value="{{ c.id }}" data-grade="{{ c.grade_level or 'ALL' }}">{{ c.code }} - {{ c.title }} ({{ c.grade_level or 'All' }})</option>
+                        {% endfor %}
+                    </select>
+                    <p class="text-[10px] text-slate-400 mt-1" id="courseFilterHint">Shows subjects for selected grade.</p>
+                </div>
+            </div>
+
+            <!-- Separate vs. Departmental Examination Scope -->
+            <div class="p-3.5 bg-emerald-50/50 rounded-xl border border-emerald-100 space-y-2.5">
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    <i class="fa-solid fa-users-rectangle text-emerald-600 mr-1"></i>Examination Scope:
+                </label>
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="flex items-start space-x-2 p-2.5 rounded-lg border border-slate-200 bg-white cursor-pointer hover:border-emerald-400 transition">
+                        <input type="radio" name="exam_scope" value="departmental" id="scopeDepartmental" checked onchange="toggleLaunchScope('departmental')" class="mt-0.5 text-emerald-600">
+                        <div>
+                            <span class="block text-xs font-bold text-slate-800">Departmental Exam</span>
+                            <span class="text-[10px] text-slate-500">Available to all sections (1–10) in this grade.</span>
+                        </div>
+                    </label>
+                    <label class="flex items-start space-x-2 p-2.5 rounded-lg border border-slate-200 bg-white cursor-pointer hover:border-indigo-400 transition">
+                        <input type="radio" name="exam_scope" value="separate" id="scopeSeparate" onchange="toggleLaunchScope('separate')" class="mt-0.5 text-indigo-600">
+                        <div>
+                            <span class="block text-xs font-bold text-slate-800">Separate Exam</span>
+                            <span class="text-[10px] text-slate-500">Restrict to specific section(s) only.</span>
+                        </div>
+                    </label>
+                </div>
+
+                <div id="launchSectionsDiv" class="hidden pt-2 border-t border-emerald-100">
+                    <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1.5">Select Target Section(s):</label>
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 bg-white p-2 rounded-lg border border-slate-200">
+                        {% for sec_num in range(1, 11) %}
+                        <label class="flex items-center space-x-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                            <input type="checkbox" name="target_sections" value="Section {{ sec_num }}" class="rounded text-indigo-600 w-3.5 h-3.5">
+                            <span>Sec {{ sec_num }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Item 2: Exam Mode Selection (Practice vs Standard) -->
+            <div class="p-3.5 bg-indigo-50/50 rounded-xl border border-indigo-100 space-y-2">
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    <i class="fa-solid fa-layer-group text-indigo-600 mr-1"></i>Select Examination Mode:
+                </label>
+                
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="flex items-start space-x-2 p-2.5 rounded-lg border border-slate-200 bg-white cursor-pointer hover:border-indigo-400 transition">
+                        <input type="radio" name="exam_mode" value="STANDARD" id="modeStandard" checked onchange="toggleModeSettings('STANDARD')" class="mt-0.5 text-indigo-600">
+                        <div>
+                            <span class="block text-xs font-bold text-slate-800">Standard Exam</span>
+                            <span class="text-[10px] text-slate-500">Closes after availability duration set below.</span>
+                        </div>
+                    </label>
+
+                    <label class="flex items-start space-x-2 p-2.5 rounded-lg border border-slate-200 bg-white cursor-pointer hover:border-indigo-400 transition">
+                        <input type="radio" name="exam_mode" value="PRACTICE" id="modePractice" onchange="toggleModeSettings('PRACTICE')" class="mt-0.5 text-purple-600">
+                        <div>
+                            <span class="block text-xs font-bold text-slate-800">Practice Exam</span>
+                            <span class="text-[10px] text-slate-500">Never ends until admin manually clicks Stop.</span>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Standard Availability Window Setting (Hours & Minutes) -->
+            <div id="standardAvailabilityDiv" class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                <div class="flex items-center justify-between">
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                        <i class="fa-solid fa-clock text-blue-600 mr-1"></i>General Availability Window:
+                    </label>
+                    <span class="text-[10px] text-slate-400">Controls when exam disappears from student dashboards</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Hours to Stay Active</label>
+                        <input type="number" name="availability_hours" id="availHours" value="3" min="0" max="72"
+                               class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Minutes to Stay Active</label>
+                        <input type="number" name="availability_minutes" id="availMinutes" value="0" min="0" max="59"
+                               class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                </div>
+                <p class="text-[11px] text-slate-500">
+                    <i class="fa-solid fa-circle-info text-blue-500 mr-1"></i>
+                    This sets the overall examination window on student dashboards. (Each student still gets their individual duration countdown once started).
+                </p>
+            </div>
+
+            <!-- Student Duration & Passing Score -->
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Student Duration (Mins)</label>
+                    <input type="number" name="duration_minutes" id="launchDuration" value="60" min="5" max="360" required
+                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Passing Cutoff (%)</label>
+                    <input type="number" name="passing_score" id="launchPass" value="50" min="1" max="100" step="1" required
+                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+            </div>
+
+            <!-- Question Shuffling -->
+            <div class="flex items-center space-x-2">
+                <input type="checkbox" name="shuffle_questions" id="launchShuffle" value="true" class="rounded text-indigo-600">
+                <label for="launchShuffle" class="text-xs font-semibold text-slate-700">Randomize question order for each student attempt</label>
+            </div>
+
+            <!-- Action Type: Launch Now vs Schedule for Later -->
+            <div class="pt-2 border-t border-slate-200">
+                <input type="hidden" name="action_type" id="actionTypeInput" value="launch_now">
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-2">Launch Timing Action</label>
+                <div class="grid grid-cols-2 gap-2 mb-3">
+                    <button type="button" id="btnActionNow" onclick="setActionType('launch_now')"
+                            class="px-3 py-2 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-50 text-emerald-800 flex items-center justify-center space-x-1 transition">
+                        <i class="fa-solid fa-bolt"></i>
+                        <span>Launch Immediately</span>
+                    </button>
+                    <button type="button" id="btnActionSchedule" onclick="setActionType('schedule_later')"
+                            class="px-3 py-2 rounded-xl text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 flex items-center justify-center space-x-1 transition">
+                        <i class="fa-solid fa-calendar-plus"></i>
+                        <span>Schedule for Later</span>
+                    </button>
+                </div>
+
+                <!-- Schedule Picker (Month, Day, Time) -->
+                <div id="schedulePickerDiv" class="hidden p-3 bg-indigo-50 rounded-xl border border-indigo-200 space-y-2">
+                    <label class="block text-xs font-bold text-indigo-900">
+                        <i class="fa-solid fa-clock mr-1"></i>Select Scheduled Date & Launch Time:
+                    </label>
+                    <input type="datetime-local" name="schedule_datetime" id="scheduleDatetime"
+                           class="w-full px-3 py-2 rounded-lg border border-indigo-300 text-xs font-bold bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                    <p class="text-[11px] text-indigo-700">
+                        The platform will automatically change the exam status to Active when this time arrives.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Modal Action Buttons -->
+            <div class="flex justify-end space-x-2 pt-3 border-t border-slate-200">
+                <button type="button" onclick="document.getElementById('launchExamModal').classList.add('hidden')"
+                        class="px-4 py-2 border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-xl text-sm font-semibold transition">
+                    Cancel
+                </button>
+                <button type="submit" id="submitLaunchBtn" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-md transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-rocket text-xs"></i>
+                    <span id="submitLaunchText">Confirm & Launch Live</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function toggleLaunchScope(scope) {
+    const secDiv = document.getElementById('launchSectionsDiv');
+    if (secDiv) {
+        if (scope === 'separate') {
+            secDiv.classList.remove('hidden');
+        } else {
+            secDiv.classList.add('hidden');
+        }
+    }
+}
+function toggleModeSettings(mode) {
+    const availDiv = document.getElementById('standardAvailabilityDiv');
+    if (mode === 'PRACTICE') {
+        availDiv.classList.add('hidden');
+    } else {
+        availDiv.classList.remove('hidden');
+    }
+}
+
+function setActionType(type) {
+    document.getElementById('actionTypeInput').value = type;
+    const btnNow = document.getElementById('btnActionNow');
+    const btnSched = document.getElementById('btnActionSchedule');
+    const picker = document.getElementById('schedulePickerDiv');
+    const submitBtn = document.getElementById('submitLaunchBtn');
+    const submitText = document.getElementById('submitLaunchText');
+
+    if (type === 'schedule_later') {
+        btnNow.className = "px-3 py-2 rounded-xl text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 flex items-center justify-center space-x-1 transition";
+        btnSched.className = "px-3 py-2 rounded-xl text-xs font-bold border border-indigo-500 bg-indigo-50 text-indigo-800 flex items-center justify-center space-x-1 transition";
+        picker.classList.remove('hidden');
+        submitBtn.className = "px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-md transition flex items-center space-x-1.5";
+        submitText.innerText = "Schedule Examination";
+    } else {
+        btnNow.className = "px-3 py-2 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-50 text-emerald-800 flex items-center justify-center space-x-1 transition";
+        btnSched.className = "px-3 py-2 rounded-xl text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 flex items-center justify-center space-x-1 transition";
+        picker.classList.add('hidden');
+        submitBtn.className = "px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-md transition flex items-center space-x-1.5";
+        submitText.innerText = "Confirm & Launch Live";
+    }
+}
+
+// Requirement 3: Dynamic Subject filtering based on selected Grade Level
+function filterCoursesByGrade(preferredCourseId) {
+    const selectedGrade = document.getElementById('launchGradeLevel').value;
+    const courseSelect = document.getElementById('launchCourseId');
+    const options = courseSelect.querySelectorAll('option');
+    let firstMatch = null;
+    let matchCount = 0;
+
+    options.forEach(opt => {
+        const optGrade = opt.getAttribute('data-grade');
+        let isMatch = false;
+        if (selectedGrade === 'ALL') {
+            isMatch = true;
+        } else {
+            isMatch = (optGrade === selectedGrade);
+        }
+
+        if (isMatch) {
+            opt.style.display = '';
+            opt.disabled = false;
+            matchCount++;
+            if (!firstMatch) firstMatch = opt;
+            if (preferredCourseId && opt.value === preferredCourseId) {
+                firstMatch = opt;
+            }
+        } else {
+            opt.style.display = 'none';
+            opt.disabled = true;
+        }
+    });
+
+    const hint = document.getElementById('courseFilterHint');
+    if (hint) {
+        hint.innerText = `Showing ${matchCount} subjects for ${selectedGrade}.`;
+    }
+
+    if (firstMatch) {
+        courseSelect.value = firstMatch.value;
+    }
+}
+
+function openLaunchModal(examId, title, duration, pass, mode, grade, courseId) {
+    document.getElementById('launchForm').action = '/admin/exams/' + examId + '/launch';
+    document.getElementById('launchExamTitle').innerText = title;
+    document.getElementById('launchDuration').value = duration || 60;
+    document.getElementById('launchPass').value = pass || 50;
+    
+    if (grade) {
+        document.getElementById('launchGradeLevel').value = grade;
+    } else {
+        document.getElementById('launchGradeLevel').value = "ALL";
+    }
+    
+    // Filter courses matching the grade and select target courseId
+    filterCoursesByGrade(courseId);
+
+    if (mode === 'PRACTICE') {
+        document.getElementById('modePractice').checked = true;
+        toggleModeSettings('PRACTICE');
+    } else {
+        document.getElementById('modeStandard').checked = true;
+        toggleModeSettings('STANDARD');
+    }
+    setActionType('launch_now');
+    document.getElementById('launchExamModal').classList.remove('hidden');
+}
+</script>

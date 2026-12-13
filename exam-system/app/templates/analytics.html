@@ -1,0 +1,407 @@
+{% extends "base.html" %}
+
+{% block title %}Institutional Exam Analytics & Psychometrics - SmartExam{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Top Header & Exam Filter -->
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+        <div>
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-xl shadow-inner">
+                    <i class="fa-solid fa-chart-pie"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-black text-slate-800 tracking-tight">Institutional Exam Analytics</h1>
+                    <p class="text-xs text-slate-500 mt-0.5">Psychometrics, item difficulty breakdown, score distributions, and department comparisons.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-4 sm:mt-0 flex flex-wrap items-center gap-3">
+            <div class="flex items-center space-x-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
+                <label class="text-xs font-bold text-slate-500 uppercase">Exam Filter:</label>
+                <select onchange="window.location.href='/analytics' + (this.value ? '?exam_id=' + this.value : '')" 
+                        class="bg-transparent text-sm font-semibold text-slate-800 outline-none cursor-pointer">
+                    <option value="">All Visible Exams</option>
+                    {% for e in available_exams %}
+                    <option value="{{ e.id }}" {% if selected_exam_id == e.id %}selected{% endif %}>
+                        {{ e.course.code }}: {{ e.title }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <a href="/reports" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl border border-slate-300 transition flex items-center space-x-1.5">
+                <i class="fa-solid fa-list-check text-xs"></i>
+                <span>View Full Results Roster</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- KPI Metric Summary Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Total Evaluated -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center space-x-4">
+            <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl shadow-inner border border-indigo-100">
+                <i class="fa-solid fa-users"></i>
+            </div>
+            <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Evaluated</div>
+                <div class="text-2xl font-black text-slate-800">{{ total_candidates }} <span class="text-xs font-normal text-slate-500">Candidates</span></div>
+            </div>
+        </div>
+
+        <!-- Overall Pass Rate -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center space-x-4">
+            <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl shadow-inner border border-emerald-100">
+                <i class="fa-solid fa-circle-check"></i>
+            </div>
+            <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Institutional Pass Rate</div>
+                <div class="text-2xl font-black text-emerald-600">{{ overall_pass_rate }}%</div>
+            </div>
+        </div>
+
+        <!-- Average Score -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center space-x-4">
+            <div class="w-12 h-12 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl shadow-inner border border-sky-100">
+                <i class="fa-solid fa-gauge-high"></i>
+            </div>
+            <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Average Score</div>
+                <div class="text-2xl font-black text-sky-600">{{ avg_score }} <span class="text-xs font-normal text-slate-500">/ 100</span></div>
+            </div>
+        </div>
+
+        <!-- High vs Low Range -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center space-x-4">
+            <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl shadow-inner border border-amber-100">
+                <i class="fa-solid fa-arrow-trend-up"></i>
+            </div>
+            <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Score Range</div>
+                <div class="text-lg font-black text-slate-800">
+                    <span class="text-emerald-600">{{ highest_score }}%</span>
+                    <span class="text-slate-400 font-normal text-xs mx-1">to</span>
+                    <span class="text-red-600">{{ lowest_score }}%</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Section: Score Distribution & Integrity Analytics -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Score Distribution Histogram -->
+        <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h3 class="font-bold text-slate-800 text-base">Grade Band & Score Distribution</h3>
+                    <p class="text-xs text-slate-400">Frequency of candidate performance across standard scoring tiers</p>
+                </div>
+                <span class="text-xs font-mono font-bold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-100">
+                    {{ total_candidates }} Submissions
+                </span>
+            </div>
+            <div class="h-64 relative">
+                <canvas id="scoreDistributionChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Proctoring & Integrity Health -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4 flex flex-col justify-between">
+            <div>
+                <h3 class="font-bold text-slate-800 text-base">Integrity & Proctoring Audit</h3>
+                <p class="text-xs text-slate-400">Session alerts, tab switches & security status</p>
+            </div>
+            <div class="h-52 relative flex items-center justify-center">
+                <canvas id="integrityDoughnutChart"></canvas>
+            </div>
+            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-center text-xs">
+                <div class="p-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200">
+                    <div class="font-black text-sm">{{ integrity_breakdown.clean }}</div>
+                    <div class="text-[10px] text-emerald-600 font-semibold uppercase">Clean</div>
+                </div>
+                <div class="p-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200">
+                    <div class="font-black text-sm">{{ integrity_breakdown.warnings }}</div>
+                    <div class="text-[10px] text-amber-600 font-semibold uppercase">Warnings</div>
+                </div>
+                <div class="p-2 rounded-xl bg-red-50 text-red-800 border border-red-200">
+                    <div class="font-black text-sm">{{ integrity_breakdown.flagged }}</div>
+                    <div class="text-[10px] text-red-600 font-semibold uppercase">Flagged</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Department Academic Performance Comparison -->
+    {% if dept_stats|length > 0 %}
+    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+        <div class="flex justify-between items-center">
+            <div>
+                <h3 class="font-bold text-slate-800 text-base">Department Academic Comparison</h3>
+                <p class="text-xs text-slate-400">Benchmarking pass rates and averages across faculty divisions</p>
+            </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {% for d in dept_stats %}
+            <div class="p-5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
+                <div class="flex justify-between items-center">
+                    <span class="font-black text-slate-800 text-sm flex items-center space-x-2">
+                        <i class="fa-solid fa-building-columns text-indigo-600"></i>
+                        <span>{{ d.department }}</span>
+                    </span>
+                    <span class="text-xs font-mono font-bold text-slate-500">{{ d.total_students }} Candidates</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3 pt-1">
+                    <div class="p-3 rounded-xl bg-white border border-slate-200">
+                        <div class="text-[10px] uppercase font-bold text-slate-400">Pass Rate</div>
+                        <div class="text-xl font-black text-emerald-600">{{ d.pass_rate }}%</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-white border border-slate-200">
+                        <div class="text-[10px] uppercase font-bold text-slate-400">Average Score</div>
+                        <div class="text-xl font-black text-indigo-600">{{ d.avg_score }}%</div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Item Discrimination & Question Difficulty Analysis -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-5 border-b border-slate-100 bg-slate-50/60 flex justify-between items-center">
+            <div>
+                <h3 class="font-bold text-slate-800 text-base">Item Discrimination & Question Difficulty Analysis</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Identifies confusing questions with high student failure rates vs high-mastery questions (supports LaTeX & Chemistry formulas)</p>
+            </div>
+            <span class="text-xs font-mono font-bold text-slate-500 bg-slate-200/80 px-2.5 py-1 rounded-lg">
+                Sorted by Error Rate
+            </span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="bg-slate-100/70 text-slate-600 text-xs uppercase tracking-wider">
+                        <th class="p-3 pl-5">Question Prompt (STEM LaTeX / Formula)</th>
+                        <th class="p-3">Type</th>
+                        <th class="p-3">Attempts</th>
+                        <th class="p-3">Correct / Total</th>
+                        <th class="p-3">Error Rate</th>
+                        <th class="p-3 text-right pr-5">Difficulty Rating</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for q in question_stats %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="p-3 pl-5 font-medium text-slate-800 max-w-lg">
+                            <div class="line-clamp-2">{{ q.prompt }}</div>
+                            <div class="text-[11px] text-slate-400 font-normal">{{ q.exam_title }}</div>
+                        </td>
+                        <td class="p-3">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600">
+                                {{ q.type.replace('_', ' ') }}
+                            </span>
+                        </td>
+                        <td class="p-3 font-mono text-xs font-bold text-slate-700">
+                            {{ q.attempts }}
+                        </td>
+                        <td class="p-3 font-mono text-xs text-slate-600">
+                            <span class="text-emerald-700 font-bold">{{ q.correct }}</span> / {{ q.attempts }}
+                        </td>
+                        <td class="p-3">
+                            <div class="flex items-center space-x-2">
+                                <div class="w-20 bg-slate-200 rounded-full h-2">
+                                    <div class="{% if q.error_rate >= 50 %}bg-red-500{% elif q.error_rate >= 25 %}bg-amber-500{% else %}bg-emerald-500{% endif %} h-2 rounded-full" 
+                                         style="width: {{ q.error_rate }}%">
+                                    </div>
+                                </div>
+                                <span class="font-mono text-xs font-bold {% if q.error_rate >= 50 %}text-red-700{% elif q.error_rate >= 25 %}text-amber-700{% else %}text-emerald-700{% endif %}">
+                                    {{ q.error_rate }}%
+                                </span>
+                            </div>
+                        </td>
+                        <td class="p-3 text-right pr-5">
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border {{ q.difficulty_badge }}">
+                                {{ q.difficulty_label }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="p-8 text-center text-slate-400 text-sm">
+                            No student question attempts recorded for this scope yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Dual Table: Top Honor Roll vs Academic Risk Watchlist -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Top Achievers Honor Roll -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-4 border-b border-slate-100 bg-emerald-50/50 flex justify-between items-center">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-trophy text-amber-500"></i>
+                    <h3 class="font-bold text-slate-800 text-sm">Top Academic Achievers</h3>
+                </div>
+                <span class="text-[11px] font-bold text-emerald-700 uppercase">Honors Tier</span>
+            </div>
+            <div class="divide-y divide-slate-100 text-xs">
+                {% for s in top_achievers %}
+                <div class="p-3.5 flex justify-between items-center hover:bg-slate-50 transition">
+                    <div>
+                        <div class="font-bold text-slate-800">{{ s.student.full_name }}</div>
+                        <div class="text-[11px] text-slate-400 font-mono">{{ s.student.student_id_number or s.student.email }} &bull; {{ s.student.grade_level }}</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="font-mono font-black text-emerald-600 text-sm">{{ s.total_score }}%</div>
+                        <div class="text-[10px] text-slate-400">{{ s.exam.course.code }}</div>
+                    </div>
+                </div>
+                {% else %}
+                <div class="p-6 text-center text-slate-400">No evaluated records yet.</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Academic Risk & Proctor Watchlist -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-4 border-b border-slate-100 bg-red-50/50 flex justify-between items-center">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-triangle-exclamation text-red-500"></i>
+                    <h3 class="font-bold text-slate-800 text-sm">Academic Risk & Integrity Watchlist</h3>
+                </div>
+                <span class="text-[11px] font-bold text-red-700 uppercase">Intervention Needed</span>
+            </div>
+            <div class="divide-y divide-slate-100 text-xs">
+                {% for s in at_risk_students %}
+                <div class="p-3.5 flex justify-between items-center hover:bg-slate-50 transition">
+                    <div>
+                        <div class="font-bold text-slate-800">{{ s.student.full_name }}</div>
+                        <div class="text-[11px] text-slate-400 font-mono">{{ s.student.student_id_number or s.student.email }} &bull; {{ s.student.grade_level }}</div>
+                    </div>
+                    <div class="text-right space-y-0.5">
+                        <div class="font-mono font-bold text-red-600 text-sm">{{ s.total_score }}%</div>
+                        {% if s.is_flagged or (s.tab_switch_count or 0) >= 3 %}
+                        <span class="inline-block text-[10px] font-bold bg-red-100 text-red-800 px-2 py-0.5 rounded-full border border-red-300">
+                            {{ (s.tab_switch_count or 0) + (s.fullscreen_exit_count or 0) }} Alerts
+                        </span>
+                        {% else %}
+                        <span class="inline-block text-[10px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                            Below Passing
+                        </span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% else %}
+                <div class="p-6 text-center text-emerald-600 font-medium">All student candidates currently in good academic standing!</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Chart.js Visual Configuration -->
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    // 1. Score Distribution Histogram
+    const ctxHist = document.getElementById('scoreDistributionChart');
+    if (ctxHist) {
+        new Chart(ctxHist, {
+            type: 'bar',
+            data: {
+                labels: ['0-20% (F)', '21-40% (D)', '41-60% (C)', '61-80% (B)', '81-100% (A)'],
+                datasets: [{
+                    label: 'Number of Students',
+                    data: [
+                        {{ score_bins['0-20%'] }},
+                        {{ score_bins['21-40%'] }},
+                        {{ score_bins['41-60%'] }},
+                        {{ score_bins['61-80%'] }},
+                        {{ score_bins['81-100%'] }}
+                    ],
+                    backgroundColor: [
+                        'rgba(239, 68, 68, 0.75)',   // Red
+                        'rgba(249, 115, 22, 0.75)',  // Orange
+                        'rgba(234, 179, 8, 0.75)',   // Yellow
+                        'rgba(59, 130, 246, 0.75)',  // Sky
+                        'rgba(16, 185, 129, 0.75)'   // Emerald
+                    ],
+                    borderColor: [
+                        'rgb(239, 68, 68)',
+                        'rgb(249, 115, 22)',
+                        'rgb(234, 179, 8)',
+                        'rgb(59, 130, 246)',
+                        'rgb(16, 185, 129)'
+                    ],
+                    borderWidth: 2,
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { stepSize: 1, color: '#64748b' },
+                        grid: { color: '#f1f5f9' }
+                    },
+                    x: {
+                        ticks: { color: '#64748b', font: { weight: 'bold' } },
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+    }
+
+    // 2. Proctoring & Integrity Health Doughnut
+    const ctxDoughnut = document.getElementById('integrityDoughnutChart');
+    if (ctxDoughnut) {
+        new Chart(ctxDoughnut, {
+            type: 'doughnut',
+            data: {
+                labels: ['Clean Sessions', 'Minor Warnings', 'Flagged / Terminated'],
+                datasets: [{
+                    data: [
+                        {{ integrity_breakdown.clean }},
+                        {{ integrity_breakdown.warnings }},
+                        {{ integrity_breakdown.flagged }}
+                    ],
+                    backgroundColor: [
+                        'rgba(16, 185, 129, 0.85)',
+                        'rgba(245, 158, 11, 0.85)',
+                        'rgba(239, 68, 68, 0.85)'
+                    ],
+                    borderWidth: 3,
+                    borderColor: '#ffffff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { boxWidth: 12, font: { size: 11, weight: 'bold' } }
+                    }
+                },
+                cutout: '68%'
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

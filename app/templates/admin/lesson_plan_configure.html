@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+
+{% block title %}Configure & Announce Lesson Plans - Admin Portal{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-6">
+
+    <!-- Header -->
+    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+            <div class="flex items-center gap-2 text-xs font-bold text-slate-400 uppercase mb-1">
+                <a href="/admin/lesson-plans" class="hover:text-indigo-600"><i class="fa-solid fa-arrow-left mr-1"></i>Lesson Plans Home</a>
+                <span>/</span>
+                <span class="text-amber-600">Configure and Announce</span>
+            </div>
+            <h1 class="text-2xl font-black text-slate-800 tracking-tight">Configure &amp; Announce Submission Window</h1>
+            <p class="text-sm text-slate-500 mt-1">
+                Automatically open and close the teacher New Lesson Plan page. When the end date passes, the teacher page blurs and displays "Time out contact you administrators".
+            </p>
+        </div>
+    </div>
+
+    {% if error %}
+    <div class="p-4 rounded-2xl bg-red-50 border border-red-300 text-red-900 flex items-center gap-3">
+        <i class="fa-solid fa-circle-exclamation text-red-600 text-lg"></i>
+        <span class="text-sm font-semibold">{{ error }}</span>
+    </div>
+    {% endif %}
+
+    {% if success %}
+    <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-900 flex items-center gap-3">
+        <i class="fa-solid fa-circle-check text-emerald-600 text-lg"></i>
+        <span class="text-sm font-semibold">{{ success }}</span>
+    </div>
+    {% endif %}
+
+    <!-- Configure & Announce Form -->
+    <form method="POST" action="/admin/lesson-plans/configure" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-5 bg-slate-50 border-b border-slate-200 font-bold text-slate-800 text-sm">
+            Schedule &amp; Access Mode Settings
+        </div>
+
+        <div class="p-6 space-y-5">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <!-- a. Mode (All and Privilege) -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                        a. Mode <span class="text-red-500">*</span>
+                    </label>
+                    <select name="mode" id="windowModeSelect" onchange="togglePrivilegeTeacherField()" required
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <option value="ALL">All (All Teachers)</option>
+                        <option value="PRIVILEGE">Privilege (Selected Teacher Extension)</option>
+                    </select>
+                </div>
+
+                <!-- b. Start Date & Time -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                        b. Start Date &amp; Time <span class="text-red-500">*</span>
+                    </label>
+                    <input type="datetime-local" name="start_date" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+
+                <!-- End Date & Time -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                        End Date &amp; Time <span class="text-red-500">*</span>
+                    </label>
+                    <input type="datetime-local" name="end_date" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+            </div>
+
+            <!-- c. Search by Teacher's Name or ID (Visible ONLY when Privilege mode is selected) -->
+            <div id="privilegeTeacherContainer" class="hidden p-5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-3">
+                <div class="flex items-center justify-between">
+                    <label class="block text-xs font-bold text-amber-900 uppercase">
+                        c. Search by Teacher's Name or ID <span class="text-red-500">*</span>
+                    </label>
+                    <span class="text-[11px] text-amber-800 font-semibold">Extends the New Lesson Plan page exclusively for the selected teacher</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <input type="text" id="teacherSearchInput" name="teacher_search"
+                               oninput="filterTeachersList(this.value)"
+                               placeholder="Type teacher name or Faculty ID..."
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 bg-white text-sm focus:ring-2 focus:ring-amber-500 outline-none">
+                    </div>
+                    <div>
+                        <select name="target_teacher_id" id="targetTeacherSelect"
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 bg-white text-sm focus:ring-2 focus:ring-amber-500 outline-none">
+                            <option value="">-- Select Matching Teacher --</option>
+                            {% for t in teachers %}
+                            <option value="{{ t.id }}" data-search="{{ (t.full_name ~ ' ' ~ (t.faculty_id or '') ~ ' ' ~ (t.subject or '')) | lower }}">
+                                {{ t.full_name }} ({{ t.faculty_id or 'No ID' }}) — {{ t.subject or 'Teacher' }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Announce Button -->
+            <div class="pt-3 border-t border-slate-100 flex justify-end">
+                <button type="submit"
+                        class="px-7 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-sm font-black shadow-md transition flex items-center gap-2">
+                    <i class="fa-solid fa-bullhorn"></i>
+                    <span>Announce</span>
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Configured Windows History Table -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-4 bg-slate-50 border-b border-slate-200 font-bold text-xs uppercase tracking-wider text-slate-600">
+            Configured Submission Windows
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                    <tr class="bg-slate-100/70 text-slate-600 uppercase">
+                        <th class="p-3 pl-5">Mode</th>
+                        <th class="p-3">Target</th>
+                        <th class="p-3">Start Date</th>
+                        <th class="p-3">End Date</th>
+                        <th class="p-3">Status</th>
+                        <th class="p-3 text-right pr-5">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for w in windows %}
+                    <tr>
+                        <td class="p-3 pl-5">
+                            <span class="px-2 py-0.5 rounded font-bold {% if w.mode == 'PRIVILEGE' %}bg-amber-100 text-amber-800{% else %}bg-indigo-100 text-indigo-800{% endif %}">
+                                {{ w.mode }}
+                            </span>
+                        </td>
+                        <td class="p-3 font-semibold text-slate-800">
+                            {% if w.mode == 'PRIVILEGE' %}{{ w.target_teacher_name }} ({{ w.target_teacher_code or 'N/A' }}){% else %}All Teachers{% endif %}
+                        </td>
+                        <td class="p-3 font-mono text-slate-600">{{ w.start_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td class="p-3 font-mono text-slate-600">{{ w.end_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td class="p-3">
+                            {% if not w.is_active %}
+                            <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-bold">Closed</span>
+                            {% elif w.start_date <= now <= w.end_date %}
+                            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">Active</span>
+                            {% elif now < w.start_date %}
+                            <span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold">Scheduled</span>
+                            {% else %}
+                            <span class="px-2 py-0.5 rounded-full bg-red-100 text-red-800 font-bold">Expired</span>
+                            {% endif %}
+                        </td>
+                        <td class="p-3 text-right pr-5">
+                            {% if w.is_active %}
+                            <form method="POST" action="/admin/lesson-plans/windows/{{ w.id }}/deactivate" class="inline">
+                                <button type="submit" class="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg font-bold border border-red-200">
+                                    Close Window
+                                </button>
+                            </form>
+                            {% else %}
+                            <span class="text-slate-400">-</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="p-6 text-center text-slate-400">No submission windows configured yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<script>
+function togglePrivilegeTeacherField() {
+    const mode = document.getElementById('windowModeSelect').value;
+    const privBox = document.getElementById('privilegeTeacherContainer');
+    const teacherSelect = document.getElementById('targetTeacherSelect');
+    if (mode === 'PRIVILEGE') {
+        privBox.classList.remove('hidden');
+        teacherSelect.setAttribute('required', 'required');
+    } else {
+        privBox.classList.add('hidden');
+        teacherSelect.removeAttribute('required');
+        teacherSelect.value = '';
+    }
+}
+
+function filterTeachersList(query) {
+    const q = (query || '').trim().toLowerCase();
+    const select = document.getElementById('targetTeacherSelect');
+    let firstMatch = '';
+    Array.from(select.options).forEach(opt => {
+        if (!opt.value) return;
+        const hay = opt.getAttribute('data-search') || '';
+        const match = !q || hay.includes(q);
+        opt.hidden = !match;
+        if (match && !firstMatch) firstMatch = opt.value;
+    });
+    if (q && firstMatch) {
+        select.value = firstMatch;
+    }
+}
+</script>
+{% endblock %}

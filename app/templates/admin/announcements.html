@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+
+{% block title %}Institutional Announcements - SmartExam{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Top Header Banner -->
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+        <div>
+            <div class="flex items-center space-x-3">
+                <a href="/admin/dashboard" title="Back to Dashboard" class="text-slate-400 hover:text-slate-600 transition">
+                    <i class="fa-solid fa-arrow-left"></i>
+                </a>
+                <h1 class="text-2xl font-black text-slate-800 tracking-tight">Official Campus Announcements</h1>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-300">
+                    <i class="fa-solid fa-bullhorn mr-1"></i> Broadcast Desk
+                </span>
+            </div>
+            <p class="text-sm text-slate-500 mt-1">Publish targeted official notices to standard admins, faculty teachers, or enrolled examination students.</p>
+        </div>
+
+        <div class="mt-4 sm:mt-0 flex gap-2">
+            <a href="/admin/dashboard" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center space-x-2">
+                <i class="fa-solid fa-gauge text-xs"></i>
+                <span>Admin Dashboard</span>
+            </a>
+            <a href="/admin/exam-management" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center space-x-2">
+                <i class="fa-solid fa-sliders text-xs"></i>
+                <span>Exam Management</span>
+            </a>
+        </div>
+    </div>
+
+    {% if created %}
+    <div class="bg-emerald-50 border border-emerald-300 text-emerald-900 p-4 rounded-2xl flex items-center space-x-3">
+        <i class="fa-solid fa-circle-check text-emerald-600 text-xl"></i>
+        <div>
+            <h4 class="font-bold text-sm">Announcement Published &amp; Emailed</h4>
+            <p class="text-xs text-emerald-700">
+                The bulletin is now displayed on the selected target audience's portal{% if emailed %} and automatically emailed to <strong>{{ emailed }}</strong> target recipient(s){% endif %}.
+            </p>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- Announcement Creator Form (Item 13) -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div class="flex items-center space-x-2">
+                    <div class="w-8 h-8 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center font-bold">
+                        <i class="fa-solid fa-paper-plane text-xs"></i>
+                    </div>
+                    <h3 class="font-black text-slate-800 text-base">New Bulletin Dispatch</h3>
+                </div>
+                <button type="button" onclick="toggleScheduleTable()" id="scheduleToggleBtn"
+                        class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-calendar-days text-xs"></i>
+                    <span>Schedule</span>
+                </button>
+            </div>
+
+            <form action="/admin/announcements/create" method="POST" class="space-y-4" onsubmit="return validateAnnouncementForm();">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Bulletin Title</label>
+                    <input type="text" name="title" required placeholder="e.g. Final Examination Schedule & Room Instructions"
+                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Target Audience (Who Receives This)</label>
+                    <select name="target_role" required
+                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+                        <option value="ALL">All Campus Users (Admins, Teachers &amp; Students)</option>
+                        <option value="STUDENT">Enrolled Students Only</option>
+                        <option value="TEACHER">Faculty Teachers Only</option>
+                        <option value="STANDARD_ADMIN">Standard Administrators Only</option>
+                    </select>
+                    <p class="text-[11px] text-slate-400 mt-1">Only the selected audience receives this email and sees it on their portal.</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Announcement Message</label>
+                    <textarea name="message" id="announcementMsg" rows="3" placeholder="Type announcement details here (optional if attaching a schedule table)..."
+                              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+                </div>
+
+                <!-- Tabular Examination Schedule Builder (Toggled by Schedule Button) -->
+                <div id="scheduleBuilderBox" class="hidden space-y-2 p-3 rounded-xl bg-indigo-50/50 border border-indigo-200">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs font-bold text-indigo-900 uppercase flex items-center space-x-1.5">
+                            <i class="fa-solid fa-table text-indigo-600"></i>
+                            <span>Examination Schedule Table</span>
+                        </span>
+                        <button type="button" onclick="addScheduleRow()" class="px-2 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold transition">
+                            + Add Row
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs" id="scheduleTable">
+                            <thead>
+                                <tr class="bg-indigo-900 text-white text-[10px] uppercase">
+                                    <th class="p-1.5">Date</th>
+                                    <th class="p-1.5">Time</th>
+                                    <th class="p-1.5">Subject</th>
+                                    <th class="p-1.5">Grade</th>
+                                    <th class="p-1.5"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="scheduleTbody" class="divide-y divide-indigo-100 bg-white">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-md transition flex items-center justify-center space-x-2">
+                    <i class="fa-solid fa-bullhorn text-xs"></i>
+                    <span>Announce</span>
+                </button>
+            </form>
+        </div>
+
+        <!-- Published Announcements History -->
+        <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col justify-between">
+            <div>
+                <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/60">
+                    <h3 class="font-bold text-slate-800 text-base">Active Broadcast History</h3>
+                    <span class="text-xs font-mono font-bold text-slate-500">{{ announcements|length }} Published</span>
+                </div>
+
+                <div class="divide-y divide-slate-100">
+                    {% for a in announcements %}
+                    <div class="p-5 hover:bg-slate-50/80 transition space-y-2">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <h4 class="font-bold text-slate-800 text-base">{{ a.title }}</h4>
+                                <div class="flex items-center space-x-3 text-xs text-slate-500 mt-0.5">
+                                    <span><i class="fa-solid fa-user-pen mr-1"></i>{{ a.sender.full_name }}</span>
+                                    <span>&bull;</span>
+                                    <span><i class="fa-regular fa-clock mr-1"></i>{{ a.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold 
+                                    {% if a.target_role == 'ALL' %}bg-purple-100 text-purple-800 border border-purple-300
+                                    {% elif a.target_role == 'STUDENT' %}bg-indigo-100 text-indigo-800 border border-indigo-300
+                                    {% elif a.target_role == 'TEACHER' %}bg-emerald-100 text-emerald-800 border border-emerald-300
+                                    {% else %}bg-sky-100 text-sky-800 border border-sky-300{% endif %}">
+                                    Target: {{ a.target_role.replace('_', ' ') }}
+                                </span>
+
+                                <form action="/admin/announcements/{{ a.id }}/delete" method="POST" onsubmit="return confirm('Delete this announcement?');" class="inline">
+                                    <button type="submit" class="p-1.5 text-slate-400 hover:text-red-600 rounded transition" title="Delete Announcement">
+                                        <i class="fa-solid fa-trash-can text-xs"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <div class="text-sm text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200 overflow-x-auto">
+                            {{ a.message | safe }}
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="p-12 text-center text-slate-400">
+                        <i class="fa-solid fa-bullhorn text-3xl mb-2 text-slate-300"></i>
+                        <p class="text-sm">No announcements published yet. Use the form on the left to send one.</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+function toggleScheduleTable() {
+    const box = document.getElementById('scheduleBuilderBox');
+    const tbody = document.getElementById('scheduleTbody');
+    if (box.classList.contains('hidden')) {
+        box.classList.remove('hidden');
+        if (tbody.children.length === 0) {
+            addScheduleRow();
+        }
+    } else {
+        box.classList.add('hidden');
+    }
+}
+
+function addScheduleRow() {
+    const tbody = document.getElementById('scheduleTbody');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+        <td class="p-1"><input type="date" name="sched_date" class="w-full px-1.5 py-1 border border-slate-300 rounded text-[11px]"></td>
+        <td class="p-1"><input type="text" name="sched_time" placeholder="09:00 AM" class="w-full px-1.5 py-1 border border-slate-300 rounded text-[11px]"></td>
+        <td class="p-1"><input type="text" name="sched_subject" placeholder="Physics" class="w-full px-1.5 py-1 border border-slate-300 rounded text-[11px]"></td>
+        <td class="p-1"><input type="text" name="sched_grade" placeholder="Grade 11" class="w-full px-1.5 py-1 border border-slate-300 rounded text-[11px]"></td>
+        <td class="p-1 text-center"><button type="button" onclick="this.closest('tr').remove()" class="text-red-500 hover:text-red-700 px-1"><i class="fa-solid fa-xmark"></i></button></td>
+    `;
+    tbody.appendChild(tr);
+}
+
+function validateAnnouncementForm() {
+    const msg = document.getElementById('announcementMsg').value.trim();
+    const box = document.getElementById('scheduleBuilderBox');
+    const hasSched = !box.classList.contains('hidden') && Array.from(document.querySelectorAll('#scheduleTbody input')).some(i => i.value.trim() !== '');
+    if (!msg && !hasSched) {
+        alert('Please type an announcement message or add at least one Examination Schedule row.');
+        return false;
+    }
+    return true;
+}
+</script>
+{% endblock %}

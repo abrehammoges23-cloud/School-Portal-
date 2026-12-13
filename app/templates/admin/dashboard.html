@@ -1,0 +1,484 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Control Center - SmartExam{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    {% if show_welcome_banner %}
+    <div class="bg-gradient-to-r from-emerald-600 to-teal-600 text-white p-4 rounded-2xl shadow-md flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center text-xl">
+                <i class="fa-solid fa-hand-sparkles"></i>
+            </div>
+            <div>
+                <h2 class="font-bold text-base">Welcome to the School Portal, {{ user.full_name }}!</h2>
+                <p class="text-xs text-emerald-100">Your account is ready. This welcome message will automatically hide after 24 hours.</p>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Top Header Banner with Hamburger Menu -->
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-6 rounded-2xl shadow-sm border border-slate-200 gap-4">
+        <div>
+            <div class="flex items-center space-x-3">
+                <h1 class="text-2xl font-black text-slate-800 tracking-tight">Admin Control Center</h1>
+                {% if user.role.value == 'SUPER_ADMIN' %}
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                    <i class="fa-solid fa-crown mr-1"></i> Super Admin (Full Campus Access)
+                </span>
+                {% else %}
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-800 border border-sky-300">
+                    <i class="fa-solid fa-building mr-1"></i> Standard Admin ({{ user.department }})
+                </span>
+                {% endif %}
+            </div>
+            <p class="text-sm text-slate-500 mt-1">Supervise ongoing exams, launch teacher-prepared exams, schedule examination windows, and supervise candidates.</p>
+        </div>
+    </div>
+
+    <!-- Alert Banners -->
+    {% if profile_updated %}
+    <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-900 flex items-center space-x-3">
+        <i class="fa-solid fa-circle-check text-emerald-600 text-xl"></i>
+        <div>
+            <h4 class="font-bold text-sm">Admin Account Updated</h4>
+            <p class="text-xs text-emerald-700">Your profile details and password changes have been saved successfully.</p>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if profile_error %}
+    <div class="p-4 rounded-2xl bg-red-50 border border-red-300 text-red-900 flex items-center space-x-3">
+        <i class="fa-solid fa-circle-exclamation text-red-600 text-xl"></i>
+        <div>
+            <h4 class="font-bold text-sm">Account Update Error</h4>
+            <p class="text-xs text-red-700">{{ profile_error }}</p>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Alert Banners -->
+    {% if cleared_msg %}
+    <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-900 flex items-center space-x-3">
+        <i class="fa-solid fa-circle-check text-emerald-600 text-xl"></i>
+        <div>
+            <h4 class="font-bold text-sm">Exam Week Reset Completed</h4>
+            <p class="text-xs text-emerald-700">{{ cleared_msg }}</p>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if stopped_exam %}
+    <div class="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 flex items-center space-x-3">
+        <i class="fa-solid fa-circle-stop text-amber-600 text-xl"></i>
+        <div>
+            <h4 class="font-bold text-sm">Practice Exam Stopped</h4>
+            <p class="text-xs text-amber-700">Exam "{{ stopped_exam }}" has been concluded and removed from student dashboards.</p>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Announcements Banner -->
+    {% if announcements %}
+    <div class="bg-gradient-to-r from-blue-900 to-indigo-900 text-white p-5 rounded-2xl shadow-md space-y-3">
+        <div class="flex items-center justify-between">
+            <h3 class="font-black text-sm uppercase tracking-wider flex items-center space-x-2 text-sky-300">
+                <i class="fa-solid fa-bullhorn"></i>
+                <span>Institutional Bulletins & Announcements</span>
+            </h3>
+            <a href="/admin/announcements" class="text-xs text-sky-200 hover:text-white font-semibold underline">Manage Bulletins &rarr;</a>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {% for a in announcements %}
+            <div class="p-3 bg-white/10 rounded-xl border border-white/10 text-xs">
+                <div class="flex justify-between items-start mb-1">
+                    <strong class="text-white font-bold text-sm">{{ a.title }}</strong>
+                    <span class="text-[10px] text-sky-300 uppercase font-mono">{{ a.created_at.strftime('%b %d, %H:%M') }}</span>
+                </div>
+                <div class="text-slate-200 overflow-x-auto">{{ a.message | safe }}</div>
+                <div class="mt-2 text-[10px] text-slate-400">Target: <span class="text-amber-300 font-semibold">{{ a.target_role }}</span> &bull; By: {{ a.sender.full_name }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Summary Metrics Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <!-- Ready for Launch Exams -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center space-x-4">
+            <div class="w-12 h-12 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl shadow-inner">
+                <i class="fa-solid fa-rocket"></i>
+            </div>
+            <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Ready for Launch</div>
+                <div class="text-2xl font-black text-amber-600">{{ stats.ready_exams }} <span class="text-xs font-medium text-slate-500 font-sans">Awaiting Admin</span></div>
+            </div>
+        </div>
+
+        <!-- Active Simultaneous Exams -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center space-x-4">
+            <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-xl shadow-inner">
+                <i class="fa-solid fa-bolt"></i>
+            </div>
+            <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Simultaneous Active</div>
+                <div class="text-2xl font-black text-slate-800">{{ stats.active_exams }} <span class="text-xs font-medium text-emerald-600 font-sans">Live Now</span></div>
+            </div>
+        </div>
+
+        <!-- Pre-Registered Students -->
+        <a href="/admin/students" class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 hover:border-indigo-300 hover:shadow-md transition flex items-center space-x-4">
+            <div class="w-12 h-12 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-xl shadow-inner">
+                <i class="fa-solid fa-user-graduate"></i>
+            </div>
+            <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Pre-Registered Students</div>
+                <div class="text-2xl font-black text-slate-800">{{ stats.total_students }} <span class="text-xs font-medium text-slate-400 font-sans">in Database</span></div>
+            </div>
+        </a>
+
+        <!-- Faculty Staff -->
+        <a href="/admin/faculty" class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 hover:border-purple-300 hover:shadow-md transition flex items-center space-x-4">
+            <div class="w-12 h-12 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center text-xl shadow-inner">
+                <i class="fa-solid fa-chalkboard-user"></i>
+            </div>
+            <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Faculty Staff</div>
+                <div class="text-2xl font-black text-slate-800">{{ stats.total_faculty }}</div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Quick Access -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/60">
+            <h3 class="font-bold text-slate-800 text-base flex items-center space-x-2">
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                <span>Quick Access</span>
+            </h3>
+        </div>
+        <div class="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <!-- Quick Access: Roster -->
+            <a href="/admin/roster" class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 hover:border-blue-300 hover:shadow-md transition flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center text-xl shadow-inner">
+                    <i class="fa-solid fa-clipboard-list"></i>
+                </div>
+                <div>
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Roster</div>
+                    <div class="text-sm font-bold text-slate-800">Main Roster & Reports</div>
+                </div>
+            </a>
+
+            <!-- Quick Access: Students -->
+            <a href="/admin/students" class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 hover:border-indigo-300 hover:shadow-md transition flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-xl shadow-inner">
+                    <i class="fa-solid fa-user-graduate"></i>
+                </div>
+                <div>
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Students</div>
+                    <div class="text-sm font-bold text-slate-800">Manage Enrollment</div>
+                </div>
+            </a>
+
+            <!-- Quick Access: Faculty -->
+            <a href="/admin/faculty" class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 hover:border-purple-300 hover:shadow-md transition flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center text-xl shadow-inner">
+                    <i class="fa-solid fa-chalkboard-user"></i>
+                </div>
+                <div>
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Faculty</div>
+                    <div class="text-sm font-bold text-slate-800">Manage Staff</div>
+                </div>
+            </a>
+
+            <!-- Quick Access: Exam Management -->
+            <a href="/admin/exam-management" class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 hover:border-amber-300 hover:shadow-md transition flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl shadow-inner">
+                    <i class="fa-solid fa-file-contract"></i>
+                </div>
+                <div>
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Exam Management</div>
+                    <div class="text-sm font-bold text-slate-800">Configure & Launch</div>
+                </div>
+            </a>
+
+            <!-- Quick Access: Audit Trail (SUPER_ADMIN only) -->
+            {% if user.role.value == 'SUPER_ADMIN' %}
+            <a href="/admin/audit-trail" class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 hover:border-red-300 hover:shadow-md transition flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center text-xl shadow-inner">
+                    <i class="fa-solid fa-list"></i>
+                </div>
+                <div>
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Audit Trail</div>
+                    <div class="text-sm font-bold text-slate-800">System Activity Log</div>
+                </div>
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Section 1: Exams Ready for Launch (Created by Teachers) -->
+    <div class="bg-white rounded-2xl shadow-sm border border-amber-200 overflow-hidden">
+        <div class="p-5 border-b border-amber-100 flex justify-between items-center bg-amber-50/50">
+            <div>
+                <h3 class="font-bold text-slate-800 text-base flex items-center space-x-2">
+                    <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+                    <span>Exams Ready for Launch (Prepared by Teachers)</span>
+                </h3>
+                <p class="text-xs text-slate-500 mt-0.5">Teachers have finalized questions for these exams. Admins can configure Practice/Standard mode and launch or schedule them.</p>
+            </div>
+            <a href="/admin/exam-management" class="text-xs text-indigo-600 hover:text-indigo-800 font-bold flex items-center space-x-1">
+                <span>View All In Exam Management</span>
+                <i class="fa-solid fa-arrow-right"></i>
+            </a>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="bg-amber-50/70 text-slate-600 text-xs uppercase tracking-wider">
+                        <th class="p-3 pl-5">Subject</th>
+                        <th class="p-3">Exam Paper</th>
+                        <th class="p-3">Teacher Author</th>
+                        <th class="p-3">Questions Ready</th>
+                        <th class="p-3">Status</th>
+                        <th class="p-3 text-right pr-5">Admin Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for exam in ready_exams_list %}
+                    <tr class="hover:bg-amber-50/30 transition">
+                        <td class="p-3 pl-5 font-bold text-slate-700">{{ exam.course.code }} ({{ exam.course.title }})</td>
+                        <td class="p-3 font-semibold text-slate-800">{{ exam.title }}</td>
+                        <td class="p-3 text-slate-600 text-xs font-medium">{{ exam.created_by_teacher.full_name if exam.created_by_teacher else (exam.course.instructor.full_name if exam.course.instructor else 'Assigned Teacher') }}</td>
+                        <td class="p-3">
+                            <span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                {{ exam.questions|length }} Questions
+                            </span>
+                        </td>
+                        <td class="p-3">
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                                Ready for Launch
+                            </span>
+                        </td>
+                        <td class="p-3 text-right pr-5">
+                            <button onclick="openLaunchModal('{{ exam.id }}', '{{ exam.title }}', '{{ exam.duration_minutes }}', '{{ exam.passing_score }}', '{{ exam.exam_mode }}', '{{ exam.target_grade_level or exam.course.grade_level or 'ALL' }}', '{{ exam.course_id }}')"
+                                    class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center space-x-1.5 ml-auto">
+                                <i class="fa-solid fa-play text-[10px]"></i>
+                                <span>Configure & Launch / Schedule</span>
+                            </button>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="p-6 text-center text-slate-400 text-sm">
+                            No exams currently awaiting launch. When teachers finish creating questions in their Question Bank, they will appear here.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Section 2: Active Simultaneous Exams List (Items 2 & 3) -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/60">
+            <div>
+                <h3 class="font-bold text-slate-800 text-base flex items-center space-x-2">
+                    <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span>Currently Active Simultaneous Exams</span>
+                </h3>
+                <p class="text-xs text-slate-500 mt-0.5">Exams currently live and admitting student submissions. Note: Practice exams have a manual stop button; Standard exams end automatically by their availability window.</p>
+            </div>
+            <a href="/supervise" class="text-xs text-indigo-600 hover:text-indigo-800 font-bold flex items-center space-x-1">
+                <span>Open Live Supervisor Room</span>
+                <i class="fa-solid fa-arrow-right"></i>
+            </a>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="bg-slate-100/70 text-slate-600 text-xs uppercase tracking-wider">
+                        <th class="p-3 pl-5">Course</th>
+                        <th class="p-3">Exam Title</th>
+                        <th class="p-3">Mode</th>
+                        <th class="p-3">Duration & Window</th>
+                        <th class="p-3">Status</th>
+                        <th class="p-3 text-right pr-5">Admin Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for exam in active_exams_list %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="p-3 pl-5 font-bold text-slate-700">{{ exam.course.code }}</td>
+                        <td class="p-3 font-semibold text-slate-800">{{ exam.title }}</td>
+                        <td class="p-3">
+                            {% if exam.exam_mode == 'PRACTICE' %}
+                            <span class="px-2 py-0.5 rounded text-xs font-bold bg-purple-100 text-purple-800 border border-purple-200">
+                                Practice (Continuous)
+                            </span>
+                            {% else %}
+                            <span class="px-2 py-0.5 rounded text-xs font-bold bg-blue-100 text-blue-800 border border-blue-200">
+                                Standard
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="p-3 text-slate-600 font-mono text-xs">
+                            <div>Student limit: {{ exam.duration_minutes }}m</div>
+                            {% if exam.exam_mode != 'PRACTICE' %}
+                            <div class="text-[11px] text-emerald-600">Active until: {{ exam.end_window.strftime('%H:%M UTC') }}</div>
+                            {% else %}
+                            <div class="text-[11px] text-purple-600">Continuous until stopped</div>
+                            {% endif %}
+                        </td>
+                        <td class="p-3">
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 animate-pulse">
+                                ● {{ exam.status.value }}
+                            </span>
+                        </td>
+                        <td class="p-3 text-right pr-5">
+                            <div class="flex items-center justify-end space-x-2">
+                                <a href="/supervise?exam_id={{ exam.id }}" class="px-3 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-xs font-semibold border border-indigo-200 transition">
+                                    Supervise Live
+                                </a>
+
+                                <form action="/admin/exams/{{ exam.id }}/end-session" method="POST" onsubmit="return confirm('End this exam session? All students currently writing will have their answers auto-submitted.');" class="inline">
+                                    <button type="submit" class="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold shadow-sm transition flex items-center space-x-1">
+                                        <i class="fa-solid fa-circle-stop text-[10px]"></i>
+                                        <span>End Session</span>
+                                    </button>
+                                </form>
+
+                                <!-- Item 3: Stop button for PRACTICE exams only -->
+                                {% if exam.exam_mode == 'PRACTICE' %}
+                                <form action="/admin/exams/{{ exam.id }}/stop" method="POST" onsubmit="return confirm('Stop this practice exam now? This removes its availability from all student dashboards.');" class="inline">
+                                    <button type="submit" class="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold shadow-sm transition flex items-center space-x-1" title="Stop practice exam and remove from student dashboards">
+                                        <i class="fa-solid fa-stop text-[10px]"></i>
+                                        <span>Stop</span>
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="p-6 text-center text-slate-400 text-sm">No active exams right now.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- Admin Launch & Schedule Modal (Item 2) -->
+{% include "admin/_launch_modal.html" %}
+
+<!-- Admin Account Settings Modal (Change Name, Email, Password) -->
+<div id="adminSettingsModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+        <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+            <div class="flex items-center space-x-2.5">
+                <div class="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center text-sm font-bold">
+                    <i class="fa-solid fa-user-gear"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-slate-800 text-base">Admin Account Settings</h3>
+                    <p class="text-xs text-slate-500">Update your Name, Email, or Password</p>
+                </div>
+            </div>
+            <button onclick="closeAdminSettingsModal()" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <form action="/admin/profile/update" method="POST" class="p-6 space-y-4">
+            <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Full Name <span class="text-red-500">*</span></label>
+                <input type="text" name="full_name" required value="{{ user.full_name }}"
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Email Address <span class="text-red-500">*</span></label>
+                <input type="email" name="email" required value="{{ user.email }}"
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+
+            <div class="pt-2 border-t border-slate-100">
+                <p class="text-xs font-bold text-slate-600 uppercase mb-2">Change Password (Leave blank to keep current)</p>
+                
+                <div class="space-y-2.5">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Current Password</label>
+                        <input type="password" name="current_password" placeholder="Enter current password"
+                               class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">New Password</label>
+                        <input type="password" name="new_password" placeholder="Min 6 characters, mixed symbols or passphrase"
+                               class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Confirm New Password</label>
+                        <input type="password" name="confirm_new_password" placeholder="Confirm new password"
+                               class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-end space-x-2 pt-2">
+                <button type="button" onclick="closeAdminSettingsModal()"
+                        class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-xs font-semibold hover:bg-slate-100 transition">
+                    Cancel
+                </button>
+                <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-floppy-disk text-xs"></i>
+                    <span>Save Changes</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function toggleAdminMenu() {
+    const dropdown = document.getElementById('adminDropdownMenu');
+    dropdown.classList.toggle('hidden');
+}
+
+// Close dropdown when clicking outside
+document.addEventListener('click', function(event) {
+    const btn = document.getElementById('adminMenuBtn');
+    const dropdown = document.getElementById('adminDropdownMenu');
+    if (btn && dropdown && !btn.contains(event.target) && !dropdown.contains(event.target)) {
+        dropdown.classList.add('hidden');
+    }
+});
+
+function openAdminSettingsModal() {
+    const dropdown = document.getElementById('adminDropdownMenu');
+    if (dropdown) dropdown.classList.add('hidden');
+    document.getElementById('adminSettingsModal').classList.remove('hidden');
+}
+
+function closeAdminSettingsModal() {
+    document.getElementById('adminSettingsModal').classList.add('hidden');
+}
+
+// Auto open if url has ?settings=1
+if (window.location.search.includes('settings=1')) {
+    openAdminSettingsModal();
+}
+</script>
+
+{% endblock %}

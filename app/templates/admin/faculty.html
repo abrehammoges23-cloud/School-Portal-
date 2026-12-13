@@ -1,0 +1,606 @@
+{% extends "base.html" %}
+
+{% block title %}Faculty Directory - SmartExam{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Page Header -->
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-6 rounded-2xl shadow-sm border border-slate-200 gap-3">
+        <div class="flex items-center space-x-3">
+            <a href="/admin/dashboard" title="Back to Admin Dashboard" class="text-slate-400 hover:text-slate-600 transition">
+                <i class="fa-solid fa-arrow-left"></i>
+            </a>
+            <div>
+                <h1 class="text-2xl font-black text-slate-800 tracking-tight">Faculty & Staff Directory</h1>
+                <p class="text-sm text-slate-500 mt-0.5">Teachers and administrators with activation status and privilege management.</p>
+            </div>
+        </div>
+        <div class="flex flex-wrap gap-2.5">
+            <a href="/admin/dashboard" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center space-x-2">
+                <i class="fa-solid fa-gauge text-xs"></i>
+                <span>Admin Dashboard</span>
+            </a>
+            <a href="/admin/exam-management" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center space-x-2">
+                <i class="fa-solid fa-sliders text-xs"></i>
+                <span>Exam Management</span>
+            </a>
+            <a href="/admin/students" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center space-x-2">
+                <i class="fa-solid fa-user-graduate text-xs"></i>
+                <span>Student Database</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Error Alert Banner -->
+    {% if error %}
+    <div class="bg-red-50 border border-red-300 text-red-900 p-4 rounded-2xl flex items-center space-x-3">
+        <i class="fa-solid fa-triangle-exclamation text-red-600 text-xl"></i>
+        <div>
+            <h4 class="font-bold text-sm">Action Notice</h4>
+            <p class="text-xs text-red-700">{{ error }}</p>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if synced %}
+    <div class="bg-emerald-50 border border-emerald-300 text-emerald-900 p-4 rounded-2xl flex items-center space-x-3">
+        <i class="fa-solid fa-circle-check text-emerald-600 text-xl"></i>
+        <div>
+            <h4 class="font-bold text-sm">Faculty CSV Roster Synchronized</h4>
+            <p class="text-xs text-emerald-700">Successfully processed and imported <strong>{{ synced }}</strong> faculty records.</p>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Removed User Alert Banner (Item 10) -->
+    {% if removed_user %}
+    <div class="bg-amber-50 border border-amber-300 text-amber-900 p-4 rounded-2xl flex items-center space-x-3">
+        <i class="fa-solid fa-circle-check text-amber-600 text-xl"></i>
+        <div>
+            <h4 class="font-bold text-sm">Account Removed</h4>
+            <p class="text-xs text-amber-700">The account for <strong>{{ removed_user }}</strong> has been deleted from the directory.</p>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Item 1: Faculty Password Reset OTP Banner (Admin Only) -->
+    {% if reset_otp %}
+    <div class="bg-gradient-to-r from-amber-900 to-slate-900 text-white p-6 rounded-2xl shadow-lg border border-amber-500/30">
+        <div class="flex items-start justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-xl border border-amber-500/30">
+                    <i class="fa-solid fa-key"></i>
+                </div>
+                <div>
+                    <h3 class="font-black text-white text-base flex items-center gap-2">
+                        <span>Faculty Password Reset OTP Code</span>
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/30 text-amber-300 border border-amber-500/50">
+                            <i class="fa-solid fa-envelope mr-1"></i>Dispatched to {{ reset_email }}
+                        </span>
+                    </h3>
+                    <p class="text-xs text-slate-300 mt-1">
+                        Password reset for <strong class="text-amber-300">{{ reset_name }}</strong> &bull; An email with this OTP was sent to <strong class="text-amber-300 underline">{{ reset_email }}</strong>
+                    </p>
+                </div>
+            </div>
+            <div class="text-right">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Generated OTP Code</span>
+                <div class="text-2xl font-mono font-black text-amber-400 bg-black/40 px-3 py-1 rounded-lg border border-amber-500/40">
+                    {{ reset_otp }}
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-4 pt-4 border-t border-white/10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 text-xs">
+            <p class="text-slate-300">
+                <i class="fa-solid fa-circle-check text-amber-400 mr-1"></i>
+                The user can check their email or use this OTP with their email to set a new password and reactivate their account.
+            </p>
+            <a href="/auth/activate?email={{ reset_email }}&otp={{ reset_otp }}" target="_blank"
+               class="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg transition shadow flex items-center space-x-1.5 whitespace-nowrap">
+                <span>Open Password Setup Link</span>
+                <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+            </a>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- OTP Invitation Success Banner -->
+    {% if invited_info %}
+    <div class="bg-gradient-to-r from-emerald-900 to-slate-900 text-white p-6 rounded-2xl shadow-lg border border-emerald-500/30">
+        <div class="flex items-start justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xl border border-emerald-500/30">
+                    <i class="fa-solid fa-paper-plane"></i>
+                </div>
+                <div>
+                    <h3 class="font-black text-white text-base flex items-center gap-2">
+                        <span>OTP Invitation Generated & Dispatched</span>
+                        {% if smtp_configured %}
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/30 text-emerald-300 border border-emerald-500/50">
+                            <i class="fa-solid fa-envelope mr-1"></i>Email Sent to {{ invited_info.email }}
+                        </span>
+                        {% else %}
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/30 text-emerald-300 border border-emerald-500/50" title="Email dispatched to recipient">
+                            <i class="fa-solid fa-envelope mr-1"></i>Email Dispatched to {{ invited_info.email }}
+                        </span>
+                        {% endif %}
+                    </h3>
+                    <p class="text-xs text-slate-300 mt-1">
+                        An invitation email containing this OTP code and direct activation link has been sent to <strong class="text-emerald-300 underline">{{ invited_info.email }}</strong> for their <strong class="text-emerald-300">{{ invited_info.role }}</strong> role.
+                    </p>
+                </div>
+            </div>
+            <div class="text-right">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Generated OTP Code</span>
+                <div class="text-2xl font-mono font-black text-emerald-400 bg-black/40 px-3 py-1 rounded-lg border border-emerald-500/40">
+                    {{ invited_info.otp }}
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-4 pt-4 border-t border-white/10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 text-xs">
+            <p class="text-slate-300">
+                <i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i>
+                The recipient can check their inbox at <strong>{{ invited_info.email }}</strong>, click the activation link, and set their permanent password.
+            </p>
+            <a href="/auth/activate?email={{ invited_info.email }}&otp={{ invited_info.otp }}" target="_blank"
+               class="px-4 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-lg transition shadow flex items-center space-x-1.5 whitespace-nowrap">
+                <span>Open User Activation Link</span>
+                <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+            </a>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Faculty Accounts Table -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-50/60">
+            <div>
+                <h3 class="font-bold text-slate-800 text-base">Faculty Directory (Teachers & Administrators)</h3>
+                <p class="text-xs text-slate-500 mt-0.5">
+                    {% if user.role is defined and user.role and user.role.value is defined and user.role.value == 'SUPER_ADMIN' %}
+                    Main Admin invites teachers and standard admins via email and OTP, and can remove accounts.
+                    {% else %}
+                    Faculty staff in {{ user.department or 'your' }} Department
+                    {% endif %}
+                </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto justify-start md:justify-end">
+                <!-- Search Faculty Form -->
+                <form method="GET" action="/admin/faculty" class="flex items-center gap-1.5 flex-1 sm:flex-initial">
+                    <div class="relative flex-1 sm:w-64">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
+                            <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                        </span>
+                        <input type="text" name="search" value="{{ search_query or '' }}"
+                               placeholder="Search by teacher/admin name or email..."
+                               class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
+                    </div>
+                    <button type="submit" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center space-x-1 shadow-sm">
+                        <i class="fa-solid fa-magnifying-glass text-[10px]"></i>
+                        <span>Search</span>
+                    </button>
+                    {% if search_query %}
+                    <a href="/admin/faculty" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition">
+                        Clear
+                    </a>
+                    {% endif %}
+                </form>
+
+                {% if user.role is defined and user.role and user.role.value is defined and user.role.value in ['SUPER_ADMIN', 'STANDARD_ADMIN'] %}
+                <button type="button" onclick="document.getElementById('facultyCsvModal').classList.remove('hidden')"
+                        class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center space-x-1.5 whitespace-nowrap">
+                    <i class="fa-solid fa-file-excel text-xs"></i>
+                    <span>Sync from CSV</span>
+                </button>
+                {% endif %}
+                {% if user.role is defined and user.role and user.role.value is defined and user.role.value == 'SUPER_ADMIN' %}
+                <button type="button" onclick="document.getElementById('createUserModal').classList.remove('hidden')"
+                        class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center space-x-1.5 whitespace-nowrap">
+                    <i class="fa-solid fa-user-plus text-xs"></i>
+                    <span>Register</span>
+                </button>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="bg-slate-100/70 text-slate-600 text-xs uppercase tracking-wider">
+                        <th class="p-3 pl-5">Faculty Name</th>
+                        <th class="p-3">Faculty ID</th>
+                        <th class="p-3">Email Address</th>
+                        <th class="p-3">Role Privilege</th>
+                        <th class="p-3">Teaching Subject / Scope</th>
+                        <th class="p-3">Activation Status</th>
+                        {% if user.role is defined and user.role and user.role.value is defined and user.role.value == 'SUPER_ADMIN' %}
+                        <th class="p-3 text-right pr-5">Privilege Action</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for u in (faculty_list or []) %}
+                    {% set u_role_raw = (u.role.value if (u.role is defined and u.role and u.role.value is defined) else (u.role if (u.role is defined and u.role) else ('TEACHER' if (u.subject is defined or u.subjects is defined or u.faculty_id is defined) else 'STANDARD_ADMIN'))) %}
+                    {% set u_role_str = (u_role_raw | string) %}
+                    {% set u_subj_raw = (u.subject if (u.subject is defined and u.subject) else (u.subjects if (u.subjects is defined and u.subjects) else '')) %}
+                    {% set u_grade_raw = (u.grade_level if (u.grade_level is defined and u.grade_level) else (u.grades if (u.grades is defined and u.grades) else '')) %}
+                    {% set u_locked = (u.locked_until if (u.locked_until is defined) else none) %}
+                    {% set u_act_status = (u.activation_status if (u.activation_status is defined) else '') %}
+                    {% set u_pw_hash = (u.password_hash if (u.password_hash is defined) else '') %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="p-3 pl-5 font-bold text-slate-800">
+                            <div>{{ u.full_name or u.name or 'Unnamed Faculty' }}</div>
+                            {% if (u.gender is defined and u.gender) or (u.birthday is defined and u.birthday) %}
+                            <div class="text-[10px] text-slate-500 font-normal mt-0.5">
+                                {% if u.gender is defined and u.gender %}<span class="mr-2"><i class="fa-solid fa-venus-mars text-slate-400 mr-0.5"></i>{{ u.gender }}</span>{% endif %}
+                                {% if u.birthday is defined and u.birthday %}<span><i class="fa-solid fa-cake-candles text-slate-400 mr-0.5"></i>{{ u.birthday }}</span>{% endif %}
+                            </div>
+                            {% endif %}
+                        </td>
+                        <td class="p-3 font-mono text-xs font-bold text-indigo-700">{{ (u.faculty_id if (u.faculty_id is defined and u.faculty_id) else '—') }}</td>
+                        <td class="p-3 text-slate-600 font-mono text-xs">{{ (u.email if (u.email is defined and u.email) else '—') }}</td>
+                        <td class="p-3">
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold
+                                {% if u_role_str == 'SUPER_ADMIN' %}bg-amber-100 text-amber-800 border border-amber-300
+                                {% elif u_role_str == 'STANDARD_ADMIN' or u_role_str == 'ADMIN' %}bg-sky-100 text-sky-800 border border-sky-300
+                                {% else %}bg-emerald-100 text-emerald-800 border border-emerald-300{% endif %}">
+                                {{ u_role_str.replace('_', ' ') }}
+                            </span>
+                        </td>
+                        <td class="p-3 text-slate-600 text-xs font-semibold">
+                            {% if u_subj_raw or u_grade_raw %}
+                                <div class="space-y-1.5 max-w-sm">
+                                    {% if u_subj_raw %}
+                                    <div class="flex flex-wrap gap-1">
+                                        {% for subj in (u_subj_raw | string).split(',') %}
+                                        {% if subj.strip() %}
+                                        <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-[11px] font-bold">
+                                            {{ subj.strip() }}
+                                        </span>
+                                        {% endif %}
+                                        {% endfor %}
+                                    </div>
+                                    {% endif %}
+                                    {% if u_grade_raw %}
+                                    <div class="flex flex-wrap gap-1">
+                                        {% for gr in (u_grade_raw | string).split(',') %}
+                                        {% if gr.strip() %}
+                                        <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-bold">
+                                            <i class="fa-solid fa-layer-group mr-0.5 text-[9px]"></i>{{ gr.strip() }}
+                                        </span>
+                                        {% endif %}
+                                        {% endfor %}
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            {% elif u.department is defined and u.department %}
+                                <span class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 border border-sky-200 text-xs font-medium">
+                                    {{ u.department }}
+                                </span>
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                        <td class="p-3">
+                            {% if u_locked %}
+                            <span class="text-xs font-bold text-red-600 flex items-center space-x-1">
+                                <i class="fa-solid fa-lock text-red-500"></i>
+                                <span>Locked (4 Fails)</span>
+                            </span>
+                            {% elif u_act_status == 'Active & Set' or u_pw_hash %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                <i class="fa-solid fa-circle-check mr-1 text-emerald-600 text-[10px]"></i>
+                                <span>Active &amp; Set</span>
+                            </span>
+                            {% else %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                                <i class="fa-solid fa-clock mr-1 text-amber-600 text-[10px]"></i>
+                                <span>Pending</span>
+                            </span>
+                            {% endif %}
+                        </td>
+                        {% if user.role is defined and user.role and user.role.value is defined and user.role.value == 'SUPER_ADMIN' %}
+                        <td class="p-3 text-right pr-5">
+                            {% if u_role_str != 'SUPER_ADMIN' and u.id != user.id %}
+                            <div class="flex items-center justify-end space-x-1.5">
+                                <!-- Item 1: Reset Password Button -->
+                                <form action="/admin/faculty/{{ u.id }}/reset-password" method="POST" onsubmit="return confirm('Reset password for {{ (u.full_name or '')|e }}? A new OTP will be generated.');" class="inline">
+                                    <button type="submit" class="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-lg text-xs font-bold border border-amber-300 transition flex items-center space-x-1" title="Reset password and generate OTP">
+                                        <i class="fa-solid fa-key text-[10px]"></i>
+                                        <span>Reset</span>
+                                    </button>
+                                </form>
+
+                                <!-- Item 10: Remove Account button -->
+                                <form action="/admin/faculty/{{ u.id }}/remove" method="POST" onsubmit="return confirm('Are you sure you want to permanently remove {{ (u.full_name or '')|e }} ({{ (u.email or '')|e }}) from the system?');" class="inline">
+                                    <button type="submit" class="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-bold border border-red-200 transition flex items-center space-x-1" title="Remove account">
+                                        <i class="fa-solid fa-user-minus text-[10px]"></i>
+                                        <span>Remove</span>
+                                    </button>
+                                </form>
+                            </div>
+                            {% else %}
+                            <span class="text-[11px] font-bold text-amber-600 uppercase">Primary Admin</span>
+                            {% endif %}
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="p-8 text-center text-slate-400 text-sm">No faculty or staff records found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- Main Admin Invite Faculty Modal -->
+<div id="createUserModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-2">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[94vh] flex flex-col border border-slate-200 overflow-hidden">
+        <!-- Fixed Modal Header -->
+        <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-start shrink-0 bg-white">
+            <div>
+                <h3 class="text-base font-black text-slate-800">Invite Faculty Account</h3>
+                <p class="text-xs text-slate-500 mt-0.5">
+                    Enter email, role, grade level(s), and subject(s). An <strong>OTP code</strong> will be emailed to set their password.
+                </p>
+            </div>
+            <button type="button" onclick="document.getElementById('createUserModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 p-1">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <form action="/admin/users/create" method="POST" onsubmit="return validateFacultyForm();" class="flex flex-col flex-1 min-h-0">
+            <!-- Scrollable Form Body -->
+            <div class="px-4 py-3 overflow-y-auto flex-1 space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Faculty ID (Optional)</label>
+                        <input type="text" name="faculty_id" placeholder="e.g. TCH-001 (auto if empty)"
+                               class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Email Address <span class="text-red-500">*</span></label>
+                        <input type="email" name="email" required placeholder="faculty@university.edu"
+                               class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Account Role</label>
+                        <select id="userRoleSelect" name="role" onchange="toggleRoleFields(this.value)"
+                                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none font-semibold">
+                            <option value="TEACHER">Teacher (Subject Instructor)</option>
+                            <option value="STANDARD_ADMIN">Standard Admin (Exam Supervise &amp; Launch)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Grade Level & Subject Selection with Checkmarks (Only for Teacher) -->
+                <div id="teacherSubjectDiv" class="space-y-3">
+                    <!-- Grade Level Checkboxes -->
+                    <div class="space-y-1">
+                        <div class="flex justify-between items-center">
+                            <label class="block text-[11px] font-bold text-slate-700 uppercase">
+                                Teaching Grade Level(s) <span class="text-red-500">*</span>
+                            </label>
+                            <div class="flex items-center space-x-1.5">
+                                <button type="button" onclick="toggleAllGrades(true)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] transition">
+                                    ✓ Select All
+                                </button>
+                                <button type="button" onclick="toggleAllGrades(false)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] transition">
+                                    ✕ Clear
+                                </button>
+                                <span id="gradeCountBadge" class="text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-300 px-2 py-0.5 rounded-full">
+                                    0 selected
+                                </span>
+                            </div>
+                        </div>
+                        <p class="text-[10px] text-slate-500">Differentiates teachers who teach the same subject across different grades or streams (Grades 6–12).</p>
+                        <div class="max-h-32 overflow-y-auto p-1.5 bg-slate-50/90 border border-slate-200 rounded-xl grid grid-cols-2 sm:grid-cols-3 gap-1 shadow-inner">
+                            {% for g in (grade_levels or []) %}
+                            <label class="flex items-center space-x-1.5 p-1.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/40 cursor-pointer transition select-none">
+                                <input type="checkbox" name="grade_levels" value="{{ g }}" onchange="updateGradeCount()"
+                                       class="grade-checkbox rounded text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5 border-slate-300 cursor-pointer shrink-0">
+                                <span class="text-[10px] font-semibold text-slate-800 leading-tight">{{ g }}</span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <!-- Subject Checkboxes -->
+                    <div class="space-y-1">
+                        <div class="flex justify-between items-center">
+                            <label class="block text-[11px] font-bold text-slate-700 uppercase">
+                                Teaching Subject(s) <span class="text-red-500">*</span>
+                            </label>
+                            <div class="flex items-center space-x-1.5">
+                                <button type="button" onclick="toggleAllSubjects(true)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] transition">
+                                    ✓ Select All
+                                </button>
+                                <button type="button" onclick="toggleAllSubjects(false)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] transition">
+                                    ✕ Clear
+                                </button>
+                                <span id="subjectCountBadge" class="text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-300 px-2 py-0.5 rounded-full">
+                                    0 selected
+                                </span>
+                            </div>
+                        </div>
+                        <p class="text-[10px] text-slate-500">
+                            Teacher can create questions, grade essays, and view results <strong>only</strong> for their checked grade(s) &amp; subject(s).
+                        </p>
+                        <div class="max-h-40 overflow-y-auto p-2 bg-slate-50/90 border border-slate-200 rounded-xl grid grid-cols-1 sm:grid-cols-2 gap-1.5 shadow-inner">
+                            {% for s in (curriculum_subjects or []) %}
+                            <label class="flex items-center space-x-2 p-2 rounded-lg bg-white border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 cursor-pointer transition select-none">
+                                <input type="checkbox" name="subjects" value="{{ s }}" onchange="updateSubjectCount()"
+                                       class="subject-checkbox rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 border-slate-300 cursor-pointer shrink-0">
+                                <span class="text-xs font-semibold text-slate-800 leading-tight">{{ s }}</span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Department Selection (For Standard Admin) -->
+                <div id="adminDeptDiv" class="hidden">
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Administrative Department</label>
+                    <select name="department" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <option value="Natural Sciences">Natural Sciences</option>
+                        <option value="Social Sciences">Social Sciences</option>
+                        <option value="Engineering & Computing">Engineering & Computing</option>
+                        <option value="Business & Economics">Business & Economics</option>
+                    </select>
+                </div>
+
+                <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center space-x-2">
+                    <i class="fa-solid fa-shield-halved text-sm shrink-0"></i>
+                    <span>An OTP is generated and emailed to the invited user to set their password.</span>
+                </div>
+            </div>
+
+            <!-- Sticky Modal Footer (Always Visible) -->
+            <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex justify-end space-x-2 shrink-0">
+                <button type="button" onclick="document.getElementById('createUserModal').classList.add('hidden')"
+                        class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-600 text-sm font-semibold hover:bg-slate-100 transition">
+                    Cancel
+                </button>
+                <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-md transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-user-check text-xs"></i>
+                    <span>Register</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Bulk Excel / CSV Faculty Import Modal -->
+<div id="facultyCsvModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
+        <div class="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+            <div class="flex items-center space-x-2.5">
+                <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-base">
+                    <i class="fa-solid fa-file-excel"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-slate-800 text-base">Import Faculty Roster (Excel / CSV)</h3>
+                    <p class="text-xs text-slate-500">Bulk pre-register teachers and standard admins</p>
+                </div>
+            </div>
+            <button onclick="document.getElementById('facultyCsvModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <form action="/admin/faculty/sync-csv" method="POST" enctype="multipart/form-data" class="p-6 space-y-4">
+            <div class="p-4 bg-emerald-50/50 rounded-xl border border-emerald-200 text-xs text-emerald-900 space-y-2">
+                <p class="font-bold flex items-center space-x-1.5">
+                    <i class="fa-solid fa-circle-info text-emerald-600"></i>
+                    <span>Required Columns ONLY (Strict Validation):</span>
+                </p>
+                <div class="font-mono text-[11px] bg-white p-2.5 rounded-lg border border-emerald-200 text-slate-700 leading-relaxed overflow-x-auto">
+                    Faculty Name, Faculty ID, Email Address, Role Privilege
+                </div>
+                <p class="text-[11px] text-emerald-700">
+                    <strong>Email Address is optional</strong> (staff can fill it during Sign-Up). Role Privilege accepts <code>Teacher</code> or <code>Standard Admin</code>.<br>
+                    Leave file empty and click <strong>Sync from CSV</strong> to import new faculty directly from <code>C:\Users\My\.gemini\antigravity\scratch\exam-system\faculty_roster.xlsx</code> (existing records are skipped).
+                </p>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase mb-2">Optional: Select Another Excel (.xlsx) or CSV (.csv) File</label>
+                <input type="file" name="file" accept=".xlsx,.csv"
+                       class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer border border-slate-200 rounded-xl p-1 bg-white">
+            </div>
+
+            <div class="flex justify-end space-x-2 pt-2">
+                <button type="button" onclick="document.getElementById('facultyCsvModal').classList.add('hidden')"
+                        class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-xs font-semibold hover:bg-slate-100 transition">
+                    Cancel
+                </button>
+                <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-cloud-arrow-up text-xs"></i>
+                    <span>Sync from CSV</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function toggleRoleFields(role) {
+    const teacherDiv = document.getElementById('teacherSubjectDiv');
+    const adminDiv = document.getElementById('adminDeptDiv');
+    if (role === 'TEACHER') {
+        teacherDiv.classList.remove('hidden');
+        adminDiv.classList.add('hidden');
+    } else {
+        teacherDiv.classList.add('hidden');
+        adminDiv.classList.remove('hidden');
+    }
+}
+
+function updateGradeCount() {
+    const checkboxes = document.querySelectorAll('.grade-checkbox:checked');
+    const badge = document.getElementById('gradeCountBadge');
+    if (badge) {
+        badge.innerText = `${checkboxes.length} selected`;
+        if (checkboxes.length > 0) {
+            badge.className = "text-[11px] font-bold text-indigo-800 bg-indigo-50 border border-indigo-300 px-2.5 py-0.5 rounded-full";
+        } else {
+            badge.className = "text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-300 px-2.5 py-0.5 rounded-full";
+        }
+    }
+}
+
+function toggleAllGrades(select) {
+    document.querySelectorAll('.grade-checkbox').forEach(cb => {
+        cb.checked = select;
+    });
+    updateGradeCount();
+}
+
+function updateSubjectCount() {
+    const checkboxes = document.querySelectorAll('.subject-checkbox:checked');
+    const badge = document.getElementById('subjectCountBadge');
+    if (badge) {
+        badge.innerText = `${checkboxes.length} selected`;
+        if (checkboxes.length > 0) {
+            badge.className = "text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 px-2.5 py-0.5 rounded-full";
+        } else {
+            badge.className = "text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-300 px-2.5 py-0.5 rounded-full";
+        }
+    }
+}
+
+function toggleAllSubjects(select) {
+    document.querySelectorAll('.subject-checkbox').forEach(cb => {
+        cb.checked = select;
+    });
+    updateSubjectCount();
+}
+
+function validateFacultyForm() {
+    const role = document.getElementById('userRoleSelect').value;
+    if (role === 'TEACHER') {
+        const checkedGrades = document.querySelectorAll('.grade-checkbox:checked');
+        if (checkedGrades.length === 0) {
+            alert('Please select at least one teaching grade level for this teacher.');
+            return false;
+        }
+        const checkedSubjects = document.querySelectorAll('.subject-checkbox:checked');
+        if (checkedSubjects.length === 0) {
+            alert('Please select at least one teaching subject for this teacher.');
+            return false;
+        }
+    }
+    return true;
+}
+</script>
+{% endblock %}

@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ exam.title }} - Live Proctored Exam Room</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- KaTeX Math & Chemical Formulas (Milestone 4) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/mhchem.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+    <style>
+        /* Anti-cheat CSS restrictions */
+        body {
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+        textarea, input[type="text"] {
+            -webkit-user-select: text;
+            -moz-user-select: text;
+            user-select: text;
+        }
+        .katex-display { margin: 0.5em 0 !important; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col font-sans select-none relative overflow-x-hidden">
+
+    <!-- Anti-Screen Capture Dynamic Watermark Overlay -->
+    <div class="fixed inset-0 pointer-events-none z-30 select-none overflow-hidden opacity-[0.035] flex flex-wrap content-around justify-around p-8 -rotate-12 scale-110">
+        {% for _ in range(24) %}
+        <div class="text-xs font-mono font-black text-slate-900 tracking-wider whitespace-nowrap p-4">
+            {{ user.full_name }} • {{ user.student_id_number or user.email }} • {{ user.grade_level }} • SESSION #{{ session.id[:8] }}
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Sticky Exam Topbar -->
+    <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-40 border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex justify-between items-center">
+            <!-- Left: Exam & Student Details -->
+            <div class="flex items-center space-x-4">
+                <span class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-mono font-bold text-xs tracking-wider">
+                    {{ exam.course.code }}
+                </span>
+                <div>
+                    <h1 class="text-base font-black text-white tracking-tight leading-none">{{ exam.title }}</h1>
+                    <div class="text-xs text-slate-400 mt-1 flex items-center space-x-2">
+                        <span>Candidate: <strong class="text-slate-200">{{ user.full_name }}</strong></span>
+                        <span>&bull;</span>
+                        <span class="font-mono text-indigo-300">ID: {{ user.student_id_number or user.email }}</span>
+                        {% if user.grade_level %}
+                        <span>&bull;</span>
+                        <span class="text-emerald-300 font-semibold">{{ user.grade_level }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Autosave, Security Integrity & Live Countdown Timer -->
+            <div class="flex items-center space-x-4 sm:space-x-6">
+                <!-- Anti-Cheat Integrity Telemetry Badge -->
+                <div id="integrityBadge" class="flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition bg-slate-800 text-slate-300 border-slate-700">
+                    <i class="fa-solid fa-shield-halved text-emerald-400"></i>
+                    <span class="hidden sm:inline">Integrity:</span>
+                    <span id="violationPill" class="text-[10px] bg-slate-700 px-1.5 py-0.5 rounded font-mono text-emerald-400">
+                        {{ session.tab_switch_count + session.fullscreen_exit_count }} / 6 alerts
+                    </span>
+                </div>
+
+                <!-- Autosave indicator -->
+                <div id="autosaveBadge" class="hidden sm:flex items-center space-x-2 text-xs font-semibold text-emerald-400 bg-slate-800/80 px-3 py-1.5 rounded-full border border-slate-700">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span id="autosaveText">Saved</span>
+                </div>
+
+                <!-- Live Timer Badge -->
+                <div class="flex items-center space-x-2 bg-amber-500/20 border border-amber-500/40 text-amber-300 px-3 sm:px-4 py-1.5 rounded-xl font-mono text-base font-black">
+                    <i class="fa-regular fa-clock text-sm"></i>
+                    <span id="timerDisplay">--:--</span>
+                </div>
+
+                <!-- Submit Button -->
+                <button onclick="openSubmitModal()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center space-x-2">
+                    <i class="fa-solid fa-paper-plane text-xs"></i>
+                    <span class="hidden sm:inline">Submit Exam</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Proctor Live Announcement Banner (Milestone 6) -->
+    <div id="proctorAnnouncementBanner" class="hidden fixed top-16 inset-x-0 z-50 flex justify-center px-4 pointer-events-none transition-all duration-300">
+        <div class="bg-indigo-900/95 text-white border-2 border-indigo-400 backdrop-blur-md rounded-2xl shadow-2xl p-4 max-w-xl w-full pointer-events-auto flex items-start space-x-3 animate-bounce">
+            <div class="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center text-lg font-black shrink-0 shadow">
+                <i class="fa-solid fa-bullhorn"></i>
+            </div>
+            <div class="flex-1">
+                <div class="flex items-center justify-between">
+                    <div class="text-xs font-black uppercase text-amber-300 tracking-wider">Official Proctor Announcement</div>
+                    <button onclick="dismissProctorAnnouncement()" class="text-indigo-300 hover:text-white text-xs">
+                        <i class="fa-solid fa-xmark text-sm"></i>
+                    </button>
+                </div>
+                <div id="proctorAnnouncementText" class="text-sm font-semibold text-white mt-1 leading-snug"></div>
+                <div class="text-[10px] text-indigo-300 font-mono mt-1">Supervised Real-Time Campus Broadcast</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 flex flex-col md:flex-row gap-6">
+
+        <!-- Left Column: Question Navigation Palette -->
+        <aside class="w-full md:w-64 bg-white p-5 rounded-2xl shadow-sm border border-slate-200 h-fit space-y-4">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Question Palette</h3>
+            
+            <div class="grid grid-cols-4 gap-2">
+                {% for q in questions %}
+                <button type="button" onclick="jumpToQuestion('{{ q.id }}')" id="palette-btn-{{ q.id }}"
+                        class="h-10 rounded-xl font-mono text-xs font-bold border transition flex items-center justify-center
+                        {% if answers_map[q.id] %}bg-emerald-50 border-emerald-400 text-emerald-800
+                        {% else %}bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100{% endif %}">
+                    Q{{ loop.index }}
+                </button>
+                {% endfor %}
+            </div>
+
+            <div class="pt-4 border-t border-slate-100 space-y-2 text-[11px] text-slate-500">
+                <div class="flex items-center space-x-2">
+                    <span class="w-3 h-3 rounded bg-emerald-100 border border-emerald-400"></span>
+                    <span>Answered & Autosaved</span>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <span class="w-3 h-3 rounded bg-slate-100 border border-slate-200"></span>
+                    <span>Not Answered Yet</span>
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 space-y-1 text-[11px] text-slate-400">
+                <div class="flex items-center space-x-1.5 text-slate-600 font-semibold">
+                    <i class="fa-solid fa-lock text-emerald-600"></i>
+                    <span>Integrity Locks Active</span>
+                </div>
+                <div class="text-[10px] text-slate-400 leading-tight">
+                    Tab-switch tracking, clipboard lock, and fullscreen monitoring are enforced. 6 infractions result in immediate disqualification.
+                </div>
+            </div>
+        </aside>
+
+        <!-- Right Column: Exam Questions -->
+        <main class="flex-1 space-y-6">
+            {% for q in questions %}
+            <div id="question-card-{{ q.id }}" class="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-slate-200 space-y-5">
+                <div class="flex justify-between items-start border-b border-slate-100 pb-4">
+                    <div class="flex items-center space-x-3">
+                        <span class="px-3 py-1 rounded-lg bg-indigo-100 text-indigo-800 font-mono font-black text-sm">
+                            Question {{ loop.index }}
+                        </span>
+                        <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-600">
+                            {{ q.type.value.replace('_', ' ') }}
+                        </span>
+                    </div>
+                    <span class="text-xs font-mono font-bold text-slate-600 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
+                        {{ q.points }} Points
+                    </span>
+                </div>
+
+                <!-- Prompt -->
+                <div class="text-base sm:text-lg font-semibold text-slate-800 leading-relaxed katex-render-target">
+                    {{ q.prompt }}
+                </div>
+
+                <!-- Question Image / Diagram Display (if attached by teacher) -->
+                {% if q.image_url %}
+                <div class="my-3 p-3 bg-slate-50 rounded-2xl border border-slate-200 text-center">
+                    <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center justify-center space-x-1.5">
+                        <i class="fa-regular fa-image text-indigo-500"></i>
+                        <span>Question Reference Diagram / Chart</span>
+                    </div>
+                    <img src="{{ q.image_url }}" alt="Question Reference Diagram" 
+                         class="max-h-72 max-w-full rounded-xl object-contain mx-auto border border-slate-300 shadow-sm">
+                </div>
+                {% endif %}
+
+                <!-- Answers Input -->
+                {% if q.type.value in ['MULTIPLE_CHOICE', 'TRUE_FALSE'] %}
+                <div class="space-y-3 pt-2">
+                    {% for opt in q.options %}
+                    <label class="flex items-center p-3.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 transition cursor-pointer group">
+                        <input type="radio" name="q_{{ q.id }}" value="{{ opt.id }}" 
+                               onchange="recordAnswer('{{ q.id }}', '{{ opt.id }}', null)"
+                               {% if answers_map[q.id] and answers_map[q.id].selected_option_id == opt.id %}checked{% endif %}
+                               class="w-4 h-4 text-indigo-600 focus:ring-indigo-500 border-slate-300">
+                        <span class="ml-3 text-sm text-slate-700 font-medium group-hover:text-slate-900">{{ opt.text }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="pt-2">
+                    <textarea rows="4" placeholder="Type your written answer response here... (autosaves continuously)"
+                              oninput="recordAnswerDebounced('{{ q.id }}', null, this.value)"
+                              class="w-full p-4 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm transition font-sans">{{ answers_map[q.id].text_response if answers_map[q.id] else '' }}</textarea>
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+
+            <!-- Bottom Action Row -->
+            <div class="flex justify-end p-4 bg-white rounded-2xl shadow-sm border border-slate-200">
+                <button onclick="openSubmitModal()" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-emerald-200 transition flex items-center space-x-2">
+                    <i class="fa-solid fa-paper-plane"></i>
+                    <span>Final Review & Submit</span>
+                </button>
+            </div>
+        </main>
+
+    </div>
+
+    <!-- Full-Screen Entry Overlay (Enforced at Start) -->
+    <div id="fullscreenPromptOverlay" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full p-8 border border-slate-200 text-center space-y-4">
+            <div class="w-16 h-16 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-3xl mx-auto shadow-inner">
+                <i class="fa-solid fa-expand"></i>
+            </div>
+            <h2 class="text-2xl font-black text-slate-800 tracking-tight">Full-Screen Mode Required</h2>
+            <div class="text-sm text-slate-600 leading-relaxed text-left bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2">
+                <p class="font-bold text-slate-800"><i class="fa-solid fa-shield-halved text-emerald-600 mr-1.5"></i>Official Examination Security Protocol:</p>
+                <ul class="list-disc list-inside space-y-1 text-xs text-slate-600 pl-1">
+                    <li>This examination must be conducted in <strong>Full-Screen Mode</strong>.</li>
+                    <li>Switching browser tabs or minimizing the window is recorded.</li>
+                    <li>Copying, pasting, and opening developer tools are locked.</li>
+                    <li>Accumulating <strong>6 security infractions</strong> will automatically disqualify and terminate your exam with a score of 0.</li>
+                </ul>
+            </div>
+
+            <button onclick="requestExamFullscreen()" 
+                    class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-xl shadow-lg shadow-indigo-200 transition flex items-center justify-center space-x-2">
+                <i class="fa-solid fa-expand text-xs"></i>
+                <span>Enter Full-Screen & Begin Examination</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Tab-Switch Violation Alert Modal -->
+    <div id="violationWarningModal" class="hidden fixed inset-0 bg-red-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 border-2 border-red-500 text-center space-y-4 animate-bounce">
+            <div class="w-16 h-16 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center text-3xl mx-auto">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h3 class="text-xl font-black text-slate-800">Academic Integrity Warning!</h3>
+            <p class="text-xs text-slate-600">
+                Leaving the examination window or switching tabs is strictly prohibited. This violation has been transmitted to supervisor monitors.
+            </p>
+            <div class="p-3 bg-red-50 rounded-xl border border-red-200 font-mono text-xs font-bold text-red-800">
+                Infraction Count: <span id="modalViolationCount">1</span> / 6 (Termination at 6)
+            </div>
+            <button onclick="dismissViolationModal()" 
+                    class="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl shadow-md transition">
+                Return to Examination Immediately
+            </button>
+        </div>
+    </div>
+
+    <!-- Fullscreen Disqualification Lockdown Modal (At 6 Violations or Proctor Terminate) -->
+    <div id="disqualificationModal" class="hidden fixed inset-0 bg-red-950/95 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full p-8 border-4 border-red-600 text-center space-y-4">
+            <div class="w-20 h-20 rounded-3xl bg-red-100 text-red-600 flex items-center justify-center text-4xl mx-auto shadow-inner animate-pulse">
+                <i class="fa-solid fa-ban"></i>
+            </div>
+            <h2 class="text-2xl font-black text-red-700 tracking-tight">EXAMINATION TERMINATED & DISQUALIFIED</h2>
+            <p class="text-sm text-slate-700 leading-relaxed font-medium" id="disqualificationReasonText">
+                You have exceeded the maximum allowable security threshold of <strong>6 integrity infractions</strong> (tab switching, window minimization, or loss of window focus).
+            </p>
+            <div class="p-3 bg-red-50 rounded-xl border border-red-200 text-xs font-mono font-bold text-red-900">
+                Session Status: DISQUALIFIED • Final Score: 0.0% • Incident Logged
+            </div>
+            <p class="text-xs text-slate-400">
+                Redirecting to student dashboard in <span id="redirectCountdown" class="font-bold text-red-600">5</span> seconds...
+            </p>
+            <a href="/student/dashboard" 
+               class="inline-block w-full py-3 bg-red-600 hover:bg-red-700 text-white font-black text-sm rounded-xl shadow-lg transition">
+                Return to Student Dashboard
+            </a>
+        </div>
+    </div>
+
+    <!-- Time-Expired Auto-Submitting Overlay -->
+    <div id="timeExpiredOverlay" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex items-center justify-center p-4 text-center">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-8 border border-slate-200 space-y-4">
+            <div class="w-16 h-16 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-3xl mx-auto animate-spin">
+                <i class="fa-solid fa-arrows-rotate"></i>
+            </div>
+            <h3 class="text-2xl font-black text-slate-800">Time Has Expired!</h3>
+            <p class="text-sm text-slate-600">
+                Your exam duration has concluded. The system is automatically submitting all your recorded answers now...
+            </p>
+            <div class="text-xs font-mono font-bold text-emerald-600 bg-emerald-50 py-2 rounded-xl border border-emerald-200">
+                ✓ Autosaved answers are safe
+            </div>
+        </div>
+    </div>
+
+    <!-- Submit Confirmation Modal -->
+    <div id="submitModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200 text-center">
+            <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-3xl mx-auto mb-4">
+                <i class="fa-solid fa-file-circle-check"></i>
+            </div>
+            <h3 class="text-xl font-black text-slate-800">Submit Your Examination?</h3>
+            <p class="text-sm text-slate-500 mt-2">
+                Review your answered and unanswered questions before final submission.
+            </p>
+
+            <!-- Answered vs. Unanswered Summary -->
+            <div class="mt-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-left space-y-2.5 text-xs">
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="p-2 rounded-lg bg-white border border-slate-200">
+                        <div class="text-[10px] text-slate-400 font-bold uppercase">Total</div>
+                        <div class="text-base font-black text-[#005184]" id="summaryTotalCount">0</div>
+                    </div>
+                    <div class="p-2 rounded-lg bg-emerald-50 border border-emerald-200">
+                        <div class="text-[10px] text-emerald-700 font-bold uppercase">Answered</div>
+                        <div class="text-base font-black text-emerald-700" id="summaryAnsweredCount">0</div>
+                    </div>
+                    <div class="p-2 rounded-lg bg-amber-50 border border-amber-200">
+                        <div class="text-[10px] text-amber-700 font-bold uppercase">Unanswered</div>
+                        <div class="text-base font-black text-amber-700" id="summaryUnansweredCount">0</div>
+                    </div>
+                </div>
+                <div>
+                    <span class="font-bold text-emerald-700">Answered:</span>
+                    <span id="summaryAnsweredList" class="font-mono text-slate-700">—</span>
+                </div>
+                <div>
+                    <span class="font-bold text-amber-700">Unanswered:</span>
+                    <div id="summaryUnansweredList" class="mt-1 flex flex-wrap gap-1.5"></div>
+                </div>
+            </div>
+
+            <form id="examSubmitForm" action="/student/exam/{{ exam.id }}/submit" method="POST" class="mt-6 flex space-x-3">
+                <input type="hidden" name="session_id" value="{{ session.id }}">
+                <button type="button" onclick="closeSubmitModal()"
+                        class="w-1/2 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-100 transition">
+                    Keep Writing
+                </button>
+                <button type="submit" 
+                        class="w-1/2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md transition">
+                    Yes, Submit Now
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Anti-Cheat Security Notification Toast -->
+    <div id="securityToast" class="hidden fixed bottom-6 right-6 bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center space-x-3 text-xs z-50">
+        <i class="fa-solid fa-shield-halved text-amber-400 text-base"></i>
+        <span id="securityToastText">Action restricted</span>
+    </div>
+
+    <script>
+    // Server-enforced Remaining Seconds
+    let remainingSeconds = {{ remaining_seconds }};
+    const sessionId = "{{ session.id }}";
+    const examId = "{{ exam.id }}";
+    let violations = {{ (session.tab_switch_count or 0) + (session.fullscreen_exit_count or 0) }};
+    let isSubmitting = false;
+
+    // ⏱️ AUTOMATIC SUBMISSION WHEN TIME IS UP
+    function updateTimer() {
+        if (remainingSeconds <= 0) {
+            document.getElementById('timerDisplay').innerText = "00:00";
+            if (!isSubmitting) {
+                isSubmitting = true;
+                // Show auto-submitting overlay immediately
+                document.getElementById('timeExpiredOverlay').classList.remove('hidden');
+                setTimeout(() => {
+                    const submitForm = document.getElementById('examSubmitForm');
+                    if (submitForm) submitForm.submit();
+                }, 800);
+            }
+            return;
+        }
+
+        const mins = Math.floor(remainingSeconds / 60);
+        const secs = remainingSeconds % 60;
+        document.getElementById('timerDisplay').innerText = 
+            `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        
+        remainingSeconds--;
+    }
+
+    setInterval(updateTimer, 1000);
+    updateTimer();
+
+    // Autosave Implementation
+    let debounceTimer = null;
+
+    function recordAnswerDebounced(questionId, optionId, text) {
+        clearTimeout(debounceTimer);
+        setAutosaveStatus('saving');
+        debounceTimer = setTimeout(() => {
+            recordAnswer(questionId, optionId, text);
+        }, 800);
+    }
+
+    function recordAnswer(questionId, optionId, text) {
+        setAutosaveStatus('saving');
+        
+        fetch('/student/exam/autosave', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                session_id: sessionId,
+                question_id: questionId,
+                selected_option_id: optionId,
+                text_response: text
+            })
+        })
+        .then(response => {
+            if (response.status === 403) {
+                window.location.href = "/student/dashboard";
+                return null;
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data && data.status !== 'success') {
+                setAutosaveStatus('error');
+            }
+            if (data && data.status === 'success') {
+                setAutosaveStatus('saved');
+                const btn = document.getElementById('palette-btn-' + questionId);
+                if (btn) {
+                    btn.classList.remove('bg-slate-50', 'border-slate-200', 'text-slate-600');
+                    btn.classList.add('bg-emerald-50', 'border-emerald-400', 'text-emerald-800');
+                }
+            }
+        })
+        .catch(err => {
+            setAutosaveStatus('error');
+        });
+    }
+
+    function setAutosaveStatus(state) {
+        const text = document.getElementById('autosaveText');
+        const badge = document.getElementById('autosaveBadge');
+        if (state === 'saving') {
+            text.innerText = "Autosaving...";
+            badge.className = "flex items-center space-x-2 text-xs font-semibold text-amber-400 bg-slate-800 px-3 py-1.5 rounded-full border border-slate-700";
+        } else if (state === 'saved') {
+            text.innerText = "Saved";
+            badge.className = "flex items-center space-x-2 text-xs font-semibold text-emerald-400 bg-slate-800 px-3 py-1.5 rounded-full border border-slate-700";
+        } else {
+            text.innerText = "Reconnecting...";
+            badge.className = "flex items-center space-x-2 text-xs font-semibold text-red-400 bg-slate-800 px-3 py-1.5 rounded-full border border-slate-700";
+        }
+    }
+
+    function jumpToQuestion(qId) {
+        const el = document.getElementById('question-card-' + qId);
+        if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }
+
+    function openSubmitModal() {
+        const cards = document.querySelectorAll('.question-card');
+        const total = cards.length;
+        const answered = [];
+        const unanswered = [];
+
+        cards.forEach((card, idx) => {
+            const qNum = 'Q' + (idx + 1);
+            const checkedRadio = card.querySelector('input[type="radio"]:checked');
+            const textArea = card.querySelector('textarea');
+            const textInput = card.querySelector('input[type="text"]');
+            const hasAnswer = Boolean(
+                checkedRadio ||
+                (textArea && textArea.value.trim().length > 0) ||
+                (textInput && textInput.value.trim().length > 0)
+            );
+            if (hasAnswer) {
+                answered.push(qNum);
+            } else {
+                unanswered.push({ label: qNum, index: idx, id: card.id });
+            }
+        });
+
+        document.getElementById('summaryTotalCount').innerText = total;
+        document.getElementById('summaryAnsweredCount').innerText = answered.length;
+        document.getElementById('summaryUnansweredCount').innerText = unanswered.length;
+        document.getElementById('summaryAnsweredList').innerText = answered.length > 0 ? answered.join(', ') : 'None';
+
+        const unansContainer = document.getElementById('summaryUnansweredList');
+        if (unanswered.length === 0) {
+            unansContainer.innerHTML = '<span class="text-emerald-700 font-semibold">All questions answered</span>';
+        } else {
+            unansContainer.innerHTML = unanswered.map(u =>
+                `<button type="button" onclick="jumpToUnanswered('${u.id}', ${u.index})" class="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-mono font-bold border border-amber-300 transition">${u.label}</button>`
+            ).join('');
+        }
+
+        document.getElementById('submitModal').classList.remove('hidden');
+    }
+
+    function jumpToUnanswered(cardId, idx) {
+        closeSubmitModal();
+        if (typeof goToQuestion === 'function') {
+            goToQuestion(idx);
+        } else {
+            const el = document.getElementById(cardId);
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }
+
+    function closeSubmitModal() {
+        document.getElementById('submitModal').classList.add('hidden');
+    }
+
+    // ==========================================
+    // 🛡️ ANTI-CHEATING LOCKS & 6-INFRACTION AUTO-TERMINATION
+    // ==========================================
+
+    function requestExamFullscreen() {
+        const docEl = document.documentElement;
+        if (docEl.requestFullscreen) {
+            docEl.requestFullscreen().catch(err => console.log(err));
+        } else if (docEl.webkitRequestFullscreen) {
+            docEl.webkitRequestFullscreen();
+        }
+        document.getElementById('fullscreenPromptOverlay').classList.add('hidden');
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+        if (!document.fullscreenElement && !isSubmitting) {
+            document.getElementById('fullscreenPromptOverlay').classList.remove('hidden');
+            triggerViolation('fullscreen_exit', 'Exited full-screen mode');
+        }
+    });
+
+    let lastViolationTime = 0;
+    function handleWindowBlurOrHidden(type, details) {
+        if (isSubmitting) return;
+        const now = Date.now();
+        if (now - lastViolationTime < 1000) return;
+        lastViolationTime = now;
+        triggerViolation(type, details);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            handleWindowBlurOrHidden('tab_switch', 'Switched browser tab / minimized window');
+        }
+    });
+
+    window.addEventListener('blur', () => {
+        handleWindowBlurOrHidden('tab_switch', 'Lost window focus (Alt-Tab / external window opened)');
+    });
+
+    function triggerViolation(type, details) {
+        if (isSubmitting) return;
+        violations++;
+        updateViolationUI();
+
+        if (violations >= 6) {
+            // Auto-terminate triggered locally immediately
+            triggerDisqualification("You have accumulated 6 security infractions. Your examination has been automatically locked and disqualified.");
+        } else {
+            document.getElementById('modalViolationCount').innerText = `${violations} / 6`;
+            document.getElementById('violationWarningModal').classList.remove('hidden');
+        }
+
+        // Transmit telemetry to backend
+        fetch('/student/exam/violation', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                session_id: sessionId,
+                violation_type: type,
+                details: details
+            })
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data && data.is_terminated) {
+                triggerDisqualification(data.message);
+            }
+        })
+        .catch(e => console.error(e));
+    }
+
+    function dismissViolationModal() {
+        document.getElementById('violationWarningModal').classList.add('hidden');
+        requestExamFullscreen();
+    }
+
+    function updateViolationUI() {
+        const pill = document.getElementById('violationPill');
+        pill.innerText = `${violations} / 6 alerts`;
+        if (violations >= 6) {
+            pill.className = "text-[10px] bg-red-600 text-white px-1.5 py-0.5 rounded font-mono font-bold animate-pulse";
+        } else if (violations >= 3) {
+            pill.className = "text-[10px] bg-amber-500 text-slate-950 px-1.5 py-0.5 rounded font-mono font-bold";
+        }
+    }
+
+    function triggerDisqualification(reason) {
+        isSubmitting = true;
+        if (document.getElementById('violationWarningModal')) {
+            document.getElementById('violationWarningModal').classList.add('hidden');
+        }
+        if (document.getElementById('fullscreenPromptOverlay')) {
+            document.getElementById('fullscreenPromptOverlay').classList.add('hidden');
+        }
+        if (reason) {
+            document.getElementById('disqualificationReasonText').innerText = reason;
+        }
+        document.getElementById('disqualificationModal').classList.remove('hidden');
+
+        // Disable all inputs
+        document.querySelectorAll('input, textarea, button').forEach(el => {
+            if (!el.closest('#disqualificationModal')) el.disabled = true;
+        });
+
+        // 5-second countdown redirect
+        let redirectSeconds = 5;
+        const countdownEl = document.getElementById('redirectCountdown');
+        const interval = setInterval(() => {
+            redirectSeconds--;
+            if (countdownEl) countdownEl.innerText = redirectSeconds;
+            if (redirectSeconds <= 0) {
+                clearInterval(interval);
+                window.location.href = "/student/dashboard";
+            }
+        }, 1000);
+    }
+
+    // Clipboard and Shortcut Locks
+    document.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        showSecurityToast('Right-click context menu is locked during the exam.');
+    });
+
+    document.addEventListener('copy', e => {
+        e.preventDefault();
+        showSecurityToast('Copying question content is disabled.');
+    });
+
+    document.addEventListener('cut', e => {
+        e.preventDefault();
+        showSecurityToast('Cut command is disabled.');
+    });
+
+    document.addEventListener('paste', e => {
+        if (e.target.tagName !== 'TEXTAREA') {
+            e.preventDefault();
+            showSecurityToast('Pasting content is prohibited.');
+        }
+    });
+
+    document.addEventListener('keydown', e => {
+        if (e.key === 'F12') {
+            e.preventDefault();
+            showSecurityToast('Developer inspection tools are locked.');
+            return false;
+        }
+        if (e.ctrlKey && (e.key === 'u' || e.key === 'U' || e.key === 'p' || e.key === 'P' || e.key === 's' || e.key === 'S')) {
+            e.preventDefault();
+            showSecurityToast('Keyboard shortcut disabled during examination.');
+            return false;
+        }
+        if (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'i' || e.key === 'J' || e.key === 'j' || e.key === 'C' || e.key === 'c')) {
+            e.preventDefault();
+            showSecurityToast('Developer inspection tools are locked.');
+            return false;
+        }
+    });
+
+    function showSecurityToast(msg) {
+        const toast = document.getElementById('securityToast');
+        document.getElementById('securityToastText').innerText = msg;
+        toast.classList.remove('hidden');
+        setTimeout(() => {
+            toast.classList.add('hidden');
+        }, 3000);
+    }
+
+    // ==========================================
+    // 📡 MILESTONE 6: LIVE WEBSOCKETS BROADCASTS & PROCTOR ALERTS
+    // ==========================================
+    let examWs = null;
+    function connectExamWebSocket() {
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${protocol}//${window.location.host}/ws/exam/${sessionId}?exam_id=${examId}`;
+        examWs = new WebSocket(wsUrl);
+
+        examWs.onmessage = function(event) {
+            try {
+                const msg = JSON.parse(event.data);
+                if (msg.type === 'proctor_announcement') {
+                    showProctorAnnouncement(msg.message, msg.sender);
+                } else if (msg.type === 'session_terminated') {
+                    triggerDisqualification(msg.message || msg.reason || "Disqualified by proctor.");
+                }
+            } catch(e) { console.error("WS Parse error", e); }
+        };
+
+        examWs.onclose = function() {
+            // Reconnect automatically if closed
+            setTimeout(connectExamWebSocket, 3000);
+        };
+    }
+    connectExamWebSocket();
+
+    function showProctorAnnouncement(text, sender) {
+        const banner = document.getElementById('proctorAnnouncementBanner');
+        const textEl = document.getElementById('proctorAnnouncementText');
+        textEl.innerText = `${sender ? sender + ': ' : ''}${text}`;
+        banner.classList.remove('hidden');
+    }
+
+    function dismissProctorAnnouncement() {
+        document.getElementById('proctorAnnouncementBanner').classList.add('hidden');
+    }
+
+    // KaTeX Formula & Chemical Equation Renderer
+    function triggerExamKaTeX() {
+        if (typeof renderMathInElement === 'function') {
+            document.querySelectorAll('.katex-render-target').forEach(el => {
+                renderMathInElement(el, {
+                    delimiters: [
+                        {left: '$$', right: '$$', display: true},
+                        {left: '$', right: '$', display: false},
+                        {left: '\\(', right: '\\)', display: false},
+                        {left: '\\[', right: '\\]', display: true}
+                    ],
+                    throwOnError: false
+                });
+            });
+        }
+    }
+    document.addEventListener("DOMContentLoaded", () => {
+        triggerExamKaTeX();
+        setTimeout(triggerExamKaTeX, 400);
+        setTimeout(triggerExamKaTeX, 1000);
+    });
+    </script>
+</body>
+</html>

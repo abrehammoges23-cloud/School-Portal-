@@ -1,0 +1,530 @@
+{% extends "base.html" %}
+
+{% block title %}Student Online Live Class - SmartExam{% endblock %}
+
+{% block content %}
+<style>
+  body.live-focus-active > header,
+  body.live-focus-active > nav,
+  body.live-focus-active aside,
+  body.live-focus-active #sidebar,
+  body.live-focus-active .portal-header,
+  body.live-focus-active .portal-sidebar,
+  body.live-focus-active #stHeaderCard {
+    display: none !important;
+  }
+  body.live-focus-active main,
+  body.live-focus-active .max-w-7xl,
+  body.live-focus-active .container {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  @keyframes stFloatUp {
+    0% { transform: translateY(0) scale(0.9); opacity: 1; }
+    100% { transform: translateY(-90px) scale(1.25); opacity: 0; }
+  }
+  .st-floating-reaction {
+    animation: stFloatUp 1.6s ease-out forwards;
+  }
+</style>
+
+<div class="space-y-6">
+    <!-- Header (Hidden when Active Classroom is open) -->
+    <div id="stHeaderCard" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <h1 class="text-xl font-black text-slate-800">Student Online Live Class</h1>
+            <p class="text-xs text-slate-500">{{ user.grade_level or 'Grade' }} &bull; {{ user.section or 'Section' }} — Live sessions for your class only.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="switchStudentTab('home')" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700">Live Classes</button>
+            <button type="button" onclick="switchStudentTab('classroom')" class="px-3.5 py-2 rounded-xl border border-teal-300 bg-teal-50 hover:bg-teal-100 text-xs font-bold text-teal-800">Active Classroom</button>
+            <button type="button" onclick="switchStudentTab('previous')" class="px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Previous Classes</button>
+        </div>
+    </div>
+
+    <!-- Page 1: Active Live Classes -->
+    <section id="st-tab-home" class="st-tab space-y-4">
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+            <h2 class="text-lg font-extrabold text-slate-800">Active Online Classes</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {% for s in matching_live %}
+                <div class="p-5 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col justify-between gap-3">
+                    <div>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">{{ s.status.value }}</span>
+                        <h3 class="text-base font-black text-slate-800 mt-2">{{ s.topic or s.subject }}</h3>
+                        <p class="text-xs text-slate-500 mt-1">{{ s.subject }} &bull; {{ s.grade_level }}</p>
+                        {% if s.description %}
+                        <p class="text-xs text-slate-600 mt-2">{{ s.description }}</p>
+                        {% endif %}
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="button" onclick="joinAndOpenRoom('{{ s.id }}')" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Join Class</button>
+                    </div>
+                </div>
+                {% else %}
+                <div class="col-span-2 p-8 text-center text-slate-400 text-sm bg-slate-50 rounded-xl border border-slate-200">
+                    No active live classes right now for {{ user.grade_level or 'your grade' }} ({{ user.section or 'your section' }}).
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+
+    <!-- Active Classroom Screen (Focus Layout Matching Reference Design) -->
+    <section id="st-tab-classroom" class="st-tab hidden">
+        {% if current_session %}
+        <div id="studentClassroomStageRoot" class="min-h-screen w-full bg-[#061d46] text-white p-3 sm:p-5 flex flex-col justify-between gap-4">
+            <!-- Top Classroom Controls -->
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-[#0b295e]/90 border border-white/15 rounded-2xl px-4 py-2.5">
+                <div class="flex items-center gap-3 min-w-0">
+                    <span class="px-2.5 py-0.5 rounded-md bg-rose-600 text-white text-[11px] font-black tracking-wider uppercase shrink-0">LIVE</span>
+                    <div class="truncate">
+                        <span id="stLiveTitleLabel" class="text-sm font-black text-white">{{ current_session.topic or current_session.subject }}</span>
+                        <span class="text-xs text-sky-200 ml-2">{{ teacher_name }}</span>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" onclick="toggleStudentCam()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold"><i class="fa-solid fa-video mr-1"></i>Camera</button>
+                    <button type="button" onclick="toggleStudentMic()" id="stMicBtn" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold"><i class="fa-solid fa-microphone mr-1"></i>Mic</button>
+                    <button type="button" onclick="toggleClassroomFullscreen('studentClassroomStageRoot')" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold"><i class="fa-solid fa-expand mr-1"></i>Fullscreen</button>
+                    <button type="button" onclick="raiseStudentHand()" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-extrabold">
+                        <i class="fa-solid fa-hand mr-1"></i>{{ 'Lower Hand' if my_participant and my_participant.hand_raised else 'Raise Hand' }}
+                    </button>
+                    <button type="button" onclick="exitStudentFocus('home')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/15 text-xs font-bold">Portal</button>
+                </div>
+            </div>
+
+            <!-- Main Classroom Body: Left Faces Strip (My Face + Classmates) + Right Teacher Main Stage -->
+            <div class="grid grid-cols-12 gap-4 flex-1 items-stretch">
+                <!-- Left Column: Student & Classmate Face Tiles -->
+                <div id="studentFacesStrip" class="col-span-12 sm:col-span-4 md:col-span-3 flex flex-col gap-3 max-h-[76vh] overflow-y-auto pr-1">
+                    <!-- My Camera Tile -->
+                    <div class="rounded-2xl overflow-hidden bg-[#0c2e6b] border-2 border-sky-400/70 relative h-36 sm:h-40 shrink-0 shadow-lg">
+                        <video id="studentSelfVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                        <div class="absolute bottom-2 left-2 right-2 flex items-center justify-between bg-black/55 px-2.5 py-1 rounded-lg text-[11px]">
+                            <span class="font-bold truncate">You ({{ user.full_name }})</span>
+                            <span class="text-sky-300 font-bold">Me</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Main Stage: Teacher Face or Teacher Screen Share -->
+                <div class="col-span-12 sm:col-span-8 md:col-span-9 relative rounded-3xl overflow-hidden bg-[#092454] border-2 border-white/20 min-h-[420px] sm:min-h-[540px] flex flex-col justify-between shadow-2xl">
+                    <div id="stReactionLayer" class="pointer-events-none absolute inset-0 z-30 overflow-hidden"></div>
+                    <div id="stLiveChatFeed" class="pointer-events-none absolute bottom-20 left-4 right-4 sm:right-auto sm:w-96 z-30 flex flex-col gap-1.5 max-h-60 overflow-hidden"></div>
+
+                    <div class="relative z-20 flex items-center justify-between p-4">
+                        <span class="px-3 py-1 rounded-md bg-rose-600 text-white text-xs font-black tracking-wider uppercase shadow">LIVE</span>
+                        <span class="px-3 py-1 rounded-full bg-black/60 text-sky-200 text-xs font-bold">{{ teacher_name }}</span>
+                    </div>
+
+                    <div class="absolute inset-0 w-full h-full flex items-center justify-center bg-[#071a3d]">
+                        <video id="teacherMainStageVideo" autoplay playsinline class="w-full h-full object-cover bg-black"></video>
+                        <div id="teacherStagePlaceholder" class="flex flex-col items-center justify-center text-sky-200/80 text-sm px-4 text-center">
+                            <i class="fa-solid fa-chalkboard-user text-3xl mb-2 text-sky-400"></i>
+                            <span>Waiting for {{ teacher_name }}'s camera or screen...</span>
+                        </div>
+                    </div>
+
+                    <!-- Bottom Floating Bar -->
+                    <div class="relative z-20 p-3 sm:p-4 flex items-center gap-2 sm:gap-3">
+                        <button type="button" onclick="sendStudentReaction('👍')" class="w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-xs border border-white/30 flex items-center justify-center text-lg shrink-0" title="Share / Like">👍</button>
+                        <form onsubmit="sendStudentFloatingComment(event)" class="flex-1 flex items-center bg-white/15 hover:bg-white/20 backdrop-blur-xs border border-white/30 rounded-full px-4 py-1.5 gap-2">
+                            <input type="text" id="stFloatingCommentInput" placeholder="Chat..." class="w-full bg-transparent text-white placeholder-white/75 text-xs sm:text-sm focus:outline-none">
+                            <button type="button" onclick="sendStudentReaction('❤️')" class="text-base hover:scale-110 transition">❤️</button>
+                            <button type="button" onclick="sendStudentReaction('😊')" class="text-base hover:scale-110 transition">😊</button>
+                            <button type="submit" class="px-3 py-1 rounded-full bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold shrink-0">Send</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </section>
+
+    <!-- Page 2: Previous Classes Attended -->
+    <section id="st-tab-previous" class="st-tab hidden space-y-4">
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+            <h2 class="text-lg font-extrabold text-slate-800">Previous Classes Attended</h2>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead class="bg-slate-50 text-slate-600 uppercase">
+                        <tr>
+                            <th class="p-3">Subject</th>
+                            <th class="p-3">Title</th>
+                            <th class="p-3">Date</th>
+                            <th class="p-3">Attendance</th>
+                            <th class="p-3">Duration</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for item in previous_classes %}
+                        <tr>
+                            <td class="p-3 font-semibold">{{ item.session.subject }}</td>
+                            <td class="p-3 font-bold text-slate-800">{{ item.session.topic or item.session.subject }}</td>
+                            <td class="p-3 font-mono">{{ item.session.started_at.strftime('%Y-%m-%d') }}</td>
+                            <td class="p-3">{{ item.attendance_status }}</td>
+                            <td class="p-3 font-mono">{{ item.minutes_attended }} min</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="5" class="p-6 text-center text-slate-400">No attended past classes yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</div>
+
+<script>
+const ST_SESSION_ID = "{{ current_session.id if current_session else '' }}";
+const MY_ST_ID = "{{ user.id }}";
+const MY_ST_NAME = {{ user.full_name | tojson }};
+const RTC_CONFIG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
+const ST_CHAT_DURATION_MS = 60 * 1000;
+
+function appendStudentChatMessage(senderName, messageText) {
+    const feed = document.getElementById("stLiveChatFeed");
+    if (!feed || !messageText) return;
+    const item = document.createElement("div");
+    item.className = "bg-slate-950/85 border border-white/20 rounded-xl px-3 py-1.5 text-xs shadow-lg";
+    item.innerHTML = `<span class="font-black text-sky-300 mr-1.5">${senderName || "Participant"}:</span><span class="text-white break-words">${messageText}</span>`;
+    feed.appendChild(item);
+    setTimeout(() => item.remove(), ST_CHAT_DURATION_MS);
+}
+
+let stLocalStream = null;
+let stMicMuted = false;
+let stWs = null;
+const stPeers = {};
+const peerMeta = {};
+
+function applyStudentFocusMode(tabName) {
+    if (tabName === "classroom" && ST_SESSION_ID) {
+        document.body.classList.add("live-focus-active");
+    } else {
+        document.body.classList.remove("live-focus-active");
+    }
+}
+
+function switchStudentTab(tabName) {
+    document.querySelectorAll(".st-tab").forEach(el => el.classList.add("hidden"));
+    const target = document.getElementById("st-tab-" + tabName);
+    if (target) target.classList.remove("hidden");
+    applyStudentFocusMode(tabName);
+}
+
+function exitStudentFocus(tabName) {
+    document.body.classList.remove("live-focus-active");
+    if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+    }
+    switchStudentTab(tabName);
+}
+
+function toggleClassroomFullscreen(elementId) {
+    const el = document.getElementById(elementId) || document.documentElement;
+    if (!document.fullscreenElement) {
+        if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+    } else if (document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+    }
+}
+
+function attachStream(videoEl, stream, muted = false) {
+    if (!videoEl || !stream) return;
+    videoEl.srcObject = stream;
+    videoEl.muted = muted;
+    videoEl.playsInline = true;
+    const p = videoEl.play();
+    if (p && typeof p.catch === "function") p.catch(() => {});
+}
+
+function ensureClassmateTile(peerId, labelName) {
+    const strip = document.getElementById("studentFacesStrip");
+    if (!strip || !peerId || peerId === MY_ST_ID) return null;
+    let card = document.getElementById("st-peer-card-" + peerId);
+    if (!card) {
+        card = document.createElement("div");
+        card.id = "st-peer-card-" + peerId;
+        card.className = "rounded-2xl overflow-hidden bg-[#0c2e6b] border-2 border-white/25 relative h-36 sm:h-40 shrink-0 shadow-lg";
+        card.innerHTML = `
+            <video id="st-peer-vid-${peerId}" autoplay playsinline class="w-full h-full object-cover"></video>
+            <div class="absolute bottom-2 left-2 right-2 bg-black/55 px-2.5 py-1 rounded-lg text-[11px] font-bold truncate">
+                ${labelName || "Classmate"}
+            </div>
+        `;
+        strip.appendChild(card);
+    }
+    return document.getElementById("st-peer-vid-" + peerId);
+}
+
+function handleRemoteTrack(fromId, fromRole, fromName, stream) {
+    const roleUpper = String((fromRole || (peerMeta[fromId] && peerMeta[fromId].role) || "")).toUpperCase();
+    if (roleUpper === "TEACHER" || roleUpper === "SUPER_ADMIN" || roleUpper === "STANDARD_ADMIN") {
+        const mainVid = document.getElementById("teacherMainStageVideo");
+        const ph = document.getElementById("teacherStagePlaceholder");
+        attachStream(mainVid, stream, false);
+        if (ph) ph.classList.add("hidden");
+    } else {
+        const peerVid = ensureClassmateTile(fromId, fromName);
+        attachStream(peerVid, stream, false);
+    }
+}
+
+function getOrCreateStPeer(remoteId, remoteRole, remoteName) {
+    if (stPeers[remoteId]) return stPeers[remoteId];
+    const pc = new RTCPeerConnection(RTC_CONFIG);
+    stPeers[remoteId] = pc;
+
+    if (stLocalStream) {
+        stLocalStream.getTracks().forEach(t => pc.addTrack(t, stLocalStream));
+    }
+
+    pc.onicecandidate = (e) => {
+        if (e.candidate && stWs && stWs.readyState === WebSocket.OPEN) {
+            stWs.send(JSON.stringify({
+                type: "ice_candidate",
+                target_user_id: remoteId,
+                payload: e.candidate,
+            }));
+        }
+    };
+
+    pc.ontrack = (e) => {
+        const stream = (e.streams && e.streams[0]) || new MediaStream([e.track]);
+        const meta = peerMeta[remoteId] || {};
+        handleRemoteTrack(remoteId, remoteRole || meta.role, remoteName || meta.name, stream);
+    };
+
+    return pc;
+}
+
+async function sendStOffer(remoteId, remoteRole, remoteName) {
+    if (!remoteId || remoteId === MY_ST_ID) return;
+    const pc = getOrCreateStPeer(remoteId, remoteRole, remoteName);
+    if (stLocalStream) {
+        const existingIds = new Set(pc.getSenders().map(s => s.track && s.track.id).filter(Boolean));
+        stLocalStream.getTracks().forEach(t => {
+            if (!existingIds.has(t.id)) pc.addTrack(t, stLocalStream);
+        });
+    }
+    try {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        if (stWs && stWs.readyState === WebSocket.OPEN) {
+            stWs.send(JSON.stringify({
+                type: "webrtc_offer",
+                target_user_id: remoteId,
+                payload: pc.localDescription,
+            }));
+        }
+    } catch (_) {}
+}
+
+function spawnStudentReaction(emoji, text) {
+    const layer = document.getElementById("stReactionLayer");
+    if (!layer) return;
+    const el = document.createElement("div");
+    el.className = "st-floating-reaction absolute bottom-20 right-10 text-2xl flex items-center gap-1 bg-black/40 px-2.5 py-1 rounded-full";
+    el.innerHTML = `<span>${emoji}</span><span class="text-[11px] font-bold text-white">${text || ""}</span>`;
+    layer.appendChild(el);
+    setTimeout(() => el.remove(), 1650);
+}
+
+function initStudentRoomSignaling() {
+    if (!ST_SESSION_ID) return;
+    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+    stWs = new WebSocket(`${proto}//${window.location.host}/ws/live-class/${ST_SESSION_ID}`);
+
+    stWs.onmessage = async (event) => {
+        let msg;
+        try { msg = JSON.parse(event.data); } catch (_) { return; }
+        const fromId = msg.from_user_id ? String(msg.from_user_id) : null;
+
+        if (msg.type === "room_peers" && Array.isArray(msg.peers)) {
+            for (const p of msg.peers) {
+                if (p.user_id && p.user_id !== MY_ST_ID) {
+                    peerMeta[p.user_id] = { role: p.role, name: p.full_name };
+                    if (String(p.role || "").toUpperCase() === "STUDENT") {
+                        ensureClassmateTile(p.user_id, p.full_name);
+                    }
+                    await sendStOffer(p.user_id, p.role, p.full_name);
+                }
+            }
+        } else if (msg.type === "peer_joined" && msg.user_id && msg.user_id !== MY_ST_ID) {
+            peerMeta[msg.user_id] = { role: msg.role, name: msg.full_name };
+            if (String(msg.role || "").toUpperCase() === "STUDENT") {
+                ensureClassmateTile(msg.user_id, msg.full_name);
+            }
+            await sendStOffer(msg.user_id, msg.role, msg.full_name);
+        } else if (msg.type === "webrtc_offer" && fromId && fromId !== MY_ST_ID) {
+            const resolvedRole = msg.from_role || (peerMeta[fromId] && peerMeta[fromId].role) || "TEACHER";
+            const resolvedName = msg.from_name || (peerMeta[fromId] && peerMeta[fromId].name) || "Participant";
+            peerMeta[fromId] = { role: resolvedRole, name: resolvedName };
+            const pc = getOrCreateStPeer(fromId, resolvedRole, resolvedName);
+            await pc.setRemoteDescription(new RTCSessionDescription(msg.payload));
+            if (stLocalStream) {
+                const existingIds = new Set(pc.getSenders().map(s => s.track && s.track.id).filter(Boolean));
+                stLocalStream.getTracks().forEach(t => {
+                    if (!existingIds.has(t.id)) pc.addTrack(t, stLocalStream);
+                });
+            }
+            const ans = await pc.createAnswer();
+            await pc.setLocalDescription(ans);
+            stWs.send(JSON.stringify({
+                type: "webrtc_answer",
+                target_user_id: fromId,
+                payload: pc.localDescription,
+            }));
+        } else if (msg.type === "webrtc_answer" && fromId && fromId !== MY_ST_ID) {
+            const pc = stPeers[fromId];
+            if (pc && pc.signalingState !== "stable") {
+                await pc.setRemoteDescription(new RTCSessionDescription(msg.payload));
+            }
+        } else if (msg.type === "ice_candidate" && fromId && fromId !== MY_ST_ID && msg.payload) {
+            const pc = stPeers[fromId];
+            if (pc && pc.remoteDescription) {
+                try { await pc.addIceCandidate(new RTCIceCandidate(msg.payload)); } catch (_) {}
+            }
+        } else if (msg.type === "reaction") {
+            spawnStudentReaction(msg.emoji || "👍", msg.from_name || "");
+        } else if (msg.type === "chat_message") {
+            appendStudentChatMessage(msg.from_name || "Participant", msg.body || "");
+        } else if (msg.type === "peer_left" && msg.user_id) {
+            const card = document.getElementById("st-peer-card-" + msg.user_id);
+            if (card) card.remove();
+            if (stPeers[msg.user_id]) {
+                stPeers[msg.user_id].close();
+                delete stPeers[msg.user_id];
+            }
+        }
+    };
+}
+
+async function pollStudentSessionState() {
+    if (!ST_SESSION_ID) return;
+    try {
+        const res = await fetch(`/live-class/${ST_SESSION_ID}/state`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const titleEl = document.getElementById("stLiveTitleLabel");
+        if (titleEl && data.topic) titleEl.textContent = data.topic;
+        if (data.status === "ENDED") {
+            window.location.href = "/live-class?view=previous";
+        }
+    } catch (_) {}
+}
+
+async function toggleStudentCam() {
+    const vid = document.getElementById("studentSelfVideo");
+    if (!stLocalStream && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+            stLocalStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: true });
+            attachStream(vid, stLocalStream, true);
+            for (const [uid, meta] of Object.entries(peerMeta)) {
+                await sendStOffer(uid, meta.role, meta.name);
+            }
+        } catch (_) {
+            try {
+                stLocalStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                attachStream(vid, stLocalStream, true);
+            } catch (_) {}
+        }
+    } else if (stLocalStream) {
+        const vt = stLocalStream.getVideoTracks();
+        if (vt.length) vt[0].enabled = !vt[0].enabled;
+    }
+}
+
+function toggleStudentMic() {
+    if (!stLocalStream) return;
+    stMicMuted = !stMicMuted;
+    stLocalStream.getAudioTracks().forEach(t => { t.enabled = !stMicMuted; });
+}
+
+function sendStudentReaction(emoji) {
+    spawnStudentReaction(emoji, "You");
+    if (stWs && stWs.readyState === WebSocket.OPEN) {
+        stWs.send(JSON.stringify({ type: "reaction", emoji }));
+    }
+}
+
+async function sendStudentFloatingComment(e) {
+    e.preventDefault();
+    const inp = document.getElementById("stFloatingCommentInput");
+    if (!inp || !inp.value.trim() || !ST_SESSION_ID) return;
+    const textVal = inp.value.trim();
+    inp.value = "";
+    appendStudentChatMessage(MY_ST_NAME || "Student", textVal);
+    if (stWs && stWs.readyState === WebSocket.OPEN) {
+        stWs.send(JSON.stringify({ type: "chat_message", body: textVal }));
+    }
+    const fd = new FormData();
+    fd.append("body", textVal);
+    await fetch(`/live-class/${ST_SESSION_ID}/chat`, { method: "POST", body: fd }).catch(() => {});
+}
+
+async function joinAndOpenRoom(sessionId) {
+    await fetch(`/live-class/${sessionId}/join`, { method: "POST" });
+    window.location.href = `/live-class?session_id=${sessionId}&view=classroom`;
+}
+
+async function raiseStudentHand() {
+    if (!ST_SESSION_ID) return;
+    const res = await fetch(`/live-class/${ST_SESSION_ID}/raise-hand`, { method: "POST" });
+    let raisedState = true;
+    try {
+        const d = await res.json();
+        raisedState = Boolean(d.hand_raised);
+    } catch (_) {}
+    if (raisedState && stWs && stWs.readyState === WebSocket.OPEN) {
+        stWs.send(JSON.stringify({ type: "hand_raised", raised: true }));
+    }
+    window.location.reload();
+}
+
+async function autoStartStudentCameraOnJoin() {
+    const vid = document.getElementById("studentSelfVideo");
+    if (!stLocalStream && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+            stLocalStream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 24 } },
+                audio: { echoCancellation: true, noiseSuppression: true }
+            });
+            attachStream(vid, stLocalStream, true);
+        } catch (_) {
+            try {
+                stLocalStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                attachStream(vid, stLocalStream, true);
+            } catch (_) {}
+        }
+    }
+    if (stLocalStream) {
+        for (const [uid, pc] of Object.entries(stPeers)) {
+            const existingIds = new Set(pc.getSenders().map(s => s.track && s.track.id).filter(Boolean));
+            stLocalStream.getTracks().forEach(t => {
+                if (!existingIds.has(t.id)) pc.addTrack(t, stLocalStream);
+            });
+            const meta = peerMeta[uid] || {};
+            await sendStOffer(uid, meta.role, meta.name);
+        }
+    }
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+    const initialTab = "{{ active_tab or 'home' }}";
+    switchStudentTab(initialTab);
+    initStudentRoomSignaling();
+    if (ST_SESSION_ID && initialTab === "classroom") {
+        fetch(`/live-class/${ST_SESSION_ID}/join`, { method: "POST" }).catch(() => {});
+        autoStartStudentCameraOnJoin();
+    }
+    pollStudentSessionState();
+    setInterval(pollStudentSessionState, 4000);
+});
+</script>
+{% endblock %}

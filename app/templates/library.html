@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Course Digital Library — School Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+  <header class="bg-[#084c7c] text-white px-6 py-3.5 flex items-center justify-between shadow">
+    <div class="flex items-center gap-3">
+      <i class="fa-solid fa-graduation-cap text-xl"></i>
+      <span class="font-bold text-lg tracking-tight">School Portal</span>
+    </div>
+    <div class="flex items-center gap-4 text-sm">
+      <div class="text-right">
+        <div class="font-semibold">{{ user.full_name }}</div>
+        <div class="text-xs text-sky-200 uppercase">{{ user.role.value if user.role else 'USER' }}</div>
+      </div>
+      <a href="{{ '/teacher/dashboard' if is_teacher else '/student/dashboard' }}" class="bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded text-xs font-medium">
+        Dashboard
+      </a>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">Course Digital Library</h1>
+        <p class="text-sm text-slate-500">
+          {{ "Upload course books, audio, videos, images, or YouTube audio/video links by Grade, Section, Subject, and Unit." if is_teacher else "Click a Subject → Unit 1–14 → Material to open or download inside the portal." }}
+        </p>
+      </div>
+      {% if is_teacher %}
+      <button type="button" onclick="openUploadModal()" class="bg-[#4f46e5] hover:bg-[#4338ca] text-white font-semibold text-sm px-4 py-2.5 rounded-lg shadow flex items-center gap-2">
+        <i class="fa-solid fa-cloud-arrow-up"></i>
+        Upload Course Material
+      </button>
+      {% endif %}
+    </div>
+
+    <div id="statusBanner" class="hidden rounded-lg px-4 py-3 text-sm font-medium border"></div>
+
+    {% if not is_teacher %}
+    <!-- Student Subject -> Unit 1..14 -> Material Tree -->
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-base font-bold text-slate-800">Subjects &amp; Study Units</h2>
+        <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">
+          {{ items|length }} Available Materials
+        </span>
+      </div>
+
+      {% if subject_groups %}
+      <ul class="space-y-3" id="studentSubjectList">
+        {% for grp in subject_groups %}
+        <li class="border border-slate-200 rounded-lg overflow-hidden bg-slate-50/50">
+          <button type="button"
+                  onclick="toggleSubjectPanel('subj-{{ loop.index }}')"
+                  class="w-full flex items-center justify-between px-4 py-3 text-left bg-white hover:bg-slate-50 transition">
+            <span class="font-semibold text-slate-900 flex items-center gap-2.5">
+              <i class="fa-solid fa-book-open text-indigo-600"></i>
+              {{ grp.subject }}
+            </span>
+            <span class="text-xs font-medium text-slate-500 flex items-center gap-2">
+              <span>{{ grp.total_items }} item(s)</span>
+              <i id="icon-subj-{{ loop.index }}" class="fa-solid fa-chevron-down text-xs"></i>
+            </span>
+          </button>
+
+          <div id="subj-{{ loop.index }}" class="hidden px-4 py-3 border-t border-slate-200 bg-slate-50">
+            <ul class="space-y-2">
+              {% for u in grp.units %}
+              {% set unit_dom_id = 'unit-' ~ loop.revindex0 ~ '-' ~ grp.subject|replace(' ', '_') %}
+              <li class="bg-white border border-slate-200 rounded-md overflow-hidden">
+                <button type="button"
+                        onclick="toggleUnitPanel('{{ unit_dom_id }}-{{ loop.index }}')"
+                        class="w-full flex items-center justify-between px-3.5 py-2 text-left text-sm hover:bg-indigo-50/40">
+                  <span class="font-medium text-indigo-700 flex items-center gap-2">
+                    <i class="fa-solid fa-folder text-xs"></i>
+                    {{ u.unit }}
+                  </span>
+                  <span class="text-xs text-slate-500">{{ u.count }} material(s)</span>
+                </button>
+
+                <div id="{{ unit_dom_id }}-{{ loop.index }}" class="hidden px-3.5 py-2.5 border-t border-slate-100 bg-slate-50/70">
+                  {% if u.items %}
+                  <ul class="space-y-2">
+                    {% for mat in u.items %}
+                    <li class="flex flex-wrap items-center justify-between gap-3 bg-white p-2.5 rounded border border-slate-200">
+                      <div>
+                        <div class="font-semibold text-sm text-slate-900">{{ mat.title }}</div>
+                        <div class="text-xs text-slate-500">
+                          {{ mat.category_label }} • {{ mat.grade_level }} • {{ mat.section }}
+                          {% if mat.description %} — {{ mat.description }}{% endif %}
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <button type="button"
+                                data-view-url="{{ mat.view_url }}"
+                                data-title="{{ mat.title|e }}"
+                                data-category="{{ mat.media_category }}"
+                                onclick="openInPortal(this)"
+                                class="px-3 py-1.5 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+                          Open in Portal
+                        </button>
+                        {% if not mat.is_external_stream %}
+                        <a href="{{ mat.download_url }}"
+                           class="px-3 py-1.5 rounded bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold">
+                          Download
+                        </a>
+                        {% endif %}
+                      </div>
+                    </li>
+                    {% endfor %}
+                  </ul>
+                  {% else %}
+                  <p class="text-xs text-slate-400 py-1">No uploaded materials in {{ u.unit }}.</p>
+                  {% endif %}
+                </div>
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="text-sm text-slate-500">No subjects or materials available yet.</p>
+      {% endif %}
+    </div>
+    {% else %}
+    <!-- Teacher Library Overview -->
+    <div class="space-y-4">
+      {% for grp in subject_groups %}
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-lg font-bold text-slate-900">{{ grp.subject }}</h2>
+          <span class="text-xs font-medium text-slate-500">{{ grp.total_items }} items</span>
+        </div>
+        {% for u in grp.units %}
+        {% if u.items %}
+        <div class="mb-4 last:mb-0">
+          <div class="text-xs font-bold uppercase tracking-wider text-indigo-700 mb-2">{{ u.unit }}</div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {% for mat in u.items %}
+            <div class="border border-slate-200 rounded-lg p-3.5 bg-slate-50/40 flex flex-col justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2 mb-1.5">
+                  <span class="text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">{{ mat.grade_level }}</span>
+                  <span class="text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-slate-200 text-slate-700">{{ mat.section }}</span>
+                  <span class="text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-rose-100 text-rose-800">{{ mat.category_label }}</span>
+                </div>
+                <div class="font-bold text-slate-900">{{ mat.title }}</div>
+                {% if mat.description %}
+                <p class="text-xs text-slate-600 mt-0.5">{{ mat.description }}</p>
+                {% endif %}
+              </div>
+              <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                <button type="button"
+                        data-view-url="{{ mat.view_url }}"
+                        data-title="{{ mat.title|e }}"
+                        data-category="{{ mat.media_category }}"
+                        onclick="openInPortal(this)"
+                        class="font-semibold text-indigo-700 hover:underline">
+                  Open in Portal
+                </button>
+                <div class="flex items-center gap-3">
+                  {% if not mat.is_external_stream %}
+                  <a href="{{ mat.download_url }}" class="font-semibold text-slate-700 hover:underline">Download</a>
+                  {% endif %}
+                  <button type="button" onclick="deleteLibraryItem('{{ mat.id }}')" class="font-semibold text-red-600 hover:underline">Delete</button>
+                </div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </main>
+
+  <!-- In-Portal Viewer Modal -->
+  <div id="portalViewerModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-5xl h-[82vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between">
+        <span id="portalViewerTitle" class="font-semibold text-sm truncate">Material Viewer</span>
+        <button type="button" onclick="closePortalViewer()" class="text-slate-300 hover:text-white px-2 py-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div id="portalViewerBody" class="flex-1 bg-slate-950 flex items-center justify-center overflow-auto p-2"></div>
+    </div>
+  </div>
+
+  {% if is_teacher %}
+  <!-- Upload Course Material Modal -->
+  <div id="uploadMaterialModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl p-6 my-8 border border-slate-200">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+          </div>
+          <h2 class="text-lg font-bold text-slate-900">Upload Course Material</h2>
+        </div>
+        <button type="button" onclick="closeUploadModal()" class="text-slate-400 hover:text-slate-700">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form id="uploadMaterialForm" action="/library/upload" method="post" enctype="multipart/form-data" class="mt-4 space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">
+            Material / Book / Audio / Video Title
+          </label>
+          <input type="text" name="title" required placeholder="e.g. Grade 11 Biology Textbook, Audio Lesson, or Video"
+                 class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">Grade Level</label>
+            <select name="grade_level" required class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm bg-white">
+              {% for g in grades %}
+              <option value="{{ g }}">{{ g }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">Section</label>
+            <select name="section" required class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm bg-white">
+              {% for sec in sections %}
+              <option value="{{ sec }}">{{ sec }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">Subject</label>
+            <select name="subject" required class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm bg-white">
+              {% for subj in allowed_subjects %}
+              <option value="{{ subj }}">{{ subj }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">Unit</label>
+            <select name="unit" required class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm bg-white">
+              {% for u in units %}
+              <option value="{{ u }}">{{ u }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">
+            Brief Description <span class="italic font-normal text-slate-400">Optional</span>
+          </label>
+          <textarea name="description" rows="2" placeholder="e.g. Unit notes, lecture recording, or practice review..."
+                    class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wide text-slate-600">Select Course File</span>
+            <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 cursor-pointer">
+              <input type="checkbox" id="useYoutubeCheckbox" name="use_youtube" value="true" onchange="toggleYoutubeMode()" class="rounded border-slate-300 text-indigo-600" />
+              <span>YouTube Link Audio/Video</span>
+            </label>
+          </div>
+
+          <div id="fileUploadFields" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <input type="file" id="libraryFileInput" name="file"
+                     accept=".pdf,.epub,.docx,.pptx,.xlsx,.txt,.mp3,.wav,.m4a,.aac,.mp4,.webm,.mov,.ogg,.png,.jpg,.webp"
+                     class="w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+            </div>
+            <div>
+              <select id="fileCategorySelect" name="media_category" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white">
+                <option value="book">Books / Docs</option>
+                <option value="audio">Audio (.mp3, .wav, .m4a, .aac)</option>
+                <option value="video">Video (.mp4, .webm, .mov, .ogg)</option>
+                <option value="image">Images (.png, .jpg, .webp)</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="youtubeLinkFields" class="hidden grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <select id="youtubeCategorySelect" disabled class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white">
+                <option value="video">YouTube Video</option>
+                <option value="audio">YouTube Audio</option>
+              </select>
+            </div>
+            <div>
+              <input type="url" id="youtubeUrlInput" name="youtube_url" placeholder="Paste YouTube link (e.g. https://youtu.be/...)"
+                     class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white" />
+            </div>
+          </div>
+
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            Accepts Books/Docs <strong>PDF, EPUB, DOCX, PPTX, XLSX, TXT</strong>, Audio <strong>.mp3, .wav, .m4a, .aac</strong>,
+            Video <strong>.mp4, .webm, .mov, .ogg</strong>, Images <strong>.png, .jpg, .webp</strong>, or check
+            <strong>YouTube Link Audio/Video</strong> to paste a YouTube URL.
+          </p>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <button type="button" onclick="closeUploadModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            Cancel
+          </button>
+          <button type="submit" id="uploadSubmitBtn" class="px-5 py-2 rounded-lg bg-[#4f46e5] hover:bg-[#4338ca] text-white text-sm font-semibold shadow flex items-center gap-2">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+            Upload Material
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <script>
+    function toggleSubjectPanel(id) {
+      const panel = document.getElementById(id);
+      if (panel) panel.classList.toggle("hidden");
+    }
+
+    function toggleUnitPanel(id) {
+      const panel = document.getElementById(id);
+      if (panel) panel.classList.toggle("hidden");
+    }
+
+    function openInPortal(btn) {
+      const url = btn.getAttribute("data-view-url");
+      const title = btn.getAttribute("data-title") || "Material Viewer";
+      const category = (btn.getAttribute("data-category") || "").toLowerCase();
+      const modal = document.getElementById("portalViewerModal");
+      const titleEl = document.getElementById("portalViewerTitle");
+      const bodyEl = document.getElementById("portalViewerBody");
+
+      titleEl.textContent = title;
+      if (category === "audio") {
+        bodyEl.innerHTML = `<div class="w-full max-w-xl bg-slate-900 p-6 rounded-xl text-center space-y-3">
+          <p class="text-white font-semibold">${title}</p>
+          <audio controls autoplay class="w-full" src="${url}"></audio>
+        </div>`;
+      } else if (category === "image") {
+        bodyEl.innerHTML = `<img src="${url}" alt="${title}" class="max-h-full max-w-full object-contain rounded" />`;
+      } else {
+        bodyEl.innerHTML = `<iframe src="${url}" title="${title}" class="w-full h-full border-0 bg-white rounded" allowfullscreen></iframe>`;
+      }
+      modal.classList.remove("hidden");
+    }
+
+    function closePortalViewer() {
+      const modal = document.getElementById("portalViewerModal");
+      const bodyEl = document.getElementById("portalViewerBody");
+      bodyEl.innerHTML = "";
+      modal.classList.add("hidden");
+    }
+
+    function openUploadModal() {
+      const m = document.getElementById("uploadMaterialModal");
+      if (m) m.classList.remove("hidden");
+    }
+
+    function closeUploadModal() {
+      const m = document.getElementById("uploadMaterialModal");
+      if (m) m.classList.add("hidden");
+    }
+
+    function toggleYoutubeMode() {
+      const cb = document.getElementById("useYoutubeCheckbox");
+      const fileFields = document.getElementById("fileUploadFields");
+      const ytFields = document.getElementById("youtubeLinkFields");
+      const fileInput = document.getElementById("libraryFileInput");
+      const fileCat = document.getElementById("fileCategorySelect");
+      const ytCat = document.getElementById("youtubeCategorySelect");
+      const ytUrl = document.getElementById("youtubeUrlInput");
+      if (!cb) return;
+
+      if (cb.checked) {
+        fileFields.classList.add("hidden");
+        ytFields.classList.remove("hidden");
+        ytFields.classList.add("grid");
+        fileInput.disabled = true;
+        fileCat.disabled = true;
+        ytCat.disabled = false;
+        ytCat.name = "media_category";
+        ytUrl.required = true;
+      } else {
+        ytFields.classList.add("hidden");
+        ytFields.classList.remove("grid");
+        fileFields.classList.remove("hidden");
+        fileInput.disabled = false;
+        fileCat.disabled = false;
+        ytCat.disabled = true;
+        ytCat.removeAttribute("name");
+        ytUrl.required = false;
+      }
+    }
+
+    const uploadForm = document.getElementById("uploadMaterialForm");
+    if (uploadForm) {
+      uploadForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById("uploadSubmitBtn");
+        const banner = document.getElementById("statusBanner");
+        btn.disabled = true;
+        try {
+          const resp = await fetch("/library/upload", {
+            method: "POST",
+            body: new FormData(uploadForm),
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok || !data.ok) {
+            throw new Error(data.detail || "Failed to upload material.");
+          }
+          banner.className = "rounded-lg px-4 py-3 text-sm font-medium border bg-emerald-50 text-emerald-800 border-emerald-200";
+          banner.textContent = "Course material saved successfully.";
+          banner.classList.remove("hidden");
+          closeUploadModal();
+          setTimeout(() => window.location.reload(), 500);
+        } catch (err) {
+          banner.className = "rounded-lg px-4 py-3 text-sm font-medium border bg-red-50 text-red-800 border-red-200";
+          banner.textContent = err.message || "Upload error.";
+          banner.classList.remove("hidden");
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    }
+
+    async function deleteLibraryItem(id) {
+      const resp = await fetch(`/library/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (resp.ok) {
+        window.location.reload();
+      }
+    }
+  </script>
+</body>
+</html>

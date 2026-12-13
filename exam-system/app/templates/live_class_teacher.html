@@ -1,0 +1,1090 @@
+{% extends "base.html" %}
+
+{% block title %}Teacher Online Live Class - SmartExam{% endblock %}
+
+{% block content %}
+<style>
+  body.live-focus-active > header,
+  body.live-focus-active > nav,
+  body.live-focus-active aside,
+  body.live-focus-active #sidebar,
+  body.live-focus-active .portal-header,
+  body.live-focus-active .portal-sidebar,
+  body.live-focus-active #tcTopNav {
+    display: none !important;
+  }
+  body.live-focus-active main,
+  body.live-focus-active .max-w-7xl,
+  body.live-focus-active .container {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  @keyframes floatUpReaction {
+    0% { transform: translateY(0) scale(0.9); opacity: 1; }
+    100% { transform: translateY(-90px) scale(1.25); opacity: 0; }
+  }
+  .floating-reaction {
+    animation: floatUpReaction 1.6s ease-out forwards;
+  }
+</style>
+
+<div id="tcWrapper" class="space-y-6">
+    <!-- Top Bar: Only Active Classroom Button -->
+    <div id="tcTopNav" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="flex items-center gap-3">
+            <span class="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 border border-teal-200 flex items-center justify-center font-bold">
+                <i class="fa-solid fa-chalkboard"></i>
+            </span>
+            <div>
+                <h1 class="text-xl font-black text-slate-800">Teacher Online Live Class</h1>
+                <p class="text-xs text-slate-500">Live face-to-face classroom, screen sharing with camera PiP, joined students strip, hand-raise alerts, and chat.</p>
+            </div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="switchTeacherTab('home')" class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold">Home</button>
+            <button type="button" onclick="switchTeacherTab('classroom')" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Active Classroom</button>
+        </div>
+    </div>
+
+    <!-- Home Page: Only Start Online Class & Previous Classes -->
+    <section id="tc-tab-home" class="tc-tab space-y-6">
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5">
+            <div>
+                <h2 class="text-lg font-extrabold text-slate-800">Online Class Home</h2>
+                <p class="text-xs text-slate-500 mt-1">Select Start Online Class or Previous Classes.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <button type="button" onclick="openStartOnlineClassPage()" class="text-left p-6 rounded-2xl border border-slate-200 bg-slate-50 hover:border-teal-600 hover:bg-teal-50/50 transition space-y-2">
+                    <span class="px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[11px] font-bold">Start</span>
+                    <h3 class="text-base font-black text-slate-800">Start Online Class</h3>
+                    <p class="text-xs text-slate-500">Configure grade, section, subject, class title, and description to start a live class.</p>
+                </button>
+                <button type="button" onclick="openPreviousClassesPage()" class="text-left p-6 rounded-2xl border border-slate-200 bg-slate-50 hover:border-teal-600 hover:bg-teal-50/50 transition space-y-2">
+                    <span class="px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-bold">History</span>
+                    <h3 class="text-base font-black text-slate-800">Previous Classes ({{ previous_sessions|length }})</h3>
+                    <p class="text-xs text-slate-500">Browse past live classes by grade level, section, title, and date, and open attendance.</p>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Start Online Class Page (Form Fields) -->
+    <section id="tc-tab-start-class" class="tc-tab hidden space-y-4">
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-lg font-extrabold text-slate-800">Start Online Class</h2>
+                    <p class="text-xs text-slate-500 mt-1">Fill in the class details and start your live class.</p>
+                </div>
+                <button type="button" onclick="switchTeacherTab('home')" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold">Back to Home</button>
+            </div>
+
+            <form id="startLiveClassForm" action="/live-class/start" method="POST" class="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Grade Level</label>
+                        <select name="grade_level" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                            {% for g in grade_choices %}
+                            <option value="{{ g }}">{{ g }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Subject</label>
+                        <select name="subject" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                            {% for sub in assigned_subjects %}
+                            <option value="{{ sub }}">{{ sub }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-xs font-bold uppercase text-slate-600">Sections (Sections 1–10 — Select One or More)</label>
+                        <button type="button" onclick="toggleAllLiveSections()" class="text-[11px] font-bold text-teal-700 hover:underline">Toggle All</button>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        {% for s in (section_choices or ['Section 1','Section 2','Section 3','Section 4','Section 5','Section 6','Section 7','Section 8','Section 9','Section 10']) %}
+                        <label class="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 cursor-pointer hover:border-teal-600">
+                            <input type="checkbox" name="sections" value="{{ s }}" class="live-section-checkbox rounded border-slate-300 text-teal-700 focus:ring-teal-600">
+                            <span>{{ s }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Class Title</label>
+                    <input type="text" name="topic" required placeholder="e.g. Quadratic Equations &amp; Graphs" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Small Description</label>
+                    <textarea name="description" rows="2" required placeholder="Brief lesson overview for students..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"></textarea>
+                </div>
+                <div class="flex justify-end">
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Start Live Class</button>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <!-- Previous Classes Page (History List -> Expand Summary -> Open Attendance -> Export Dropdown below Open Attendance) -->
+    <section id="tc-tab-previous-history" class="tc-tab hidden space-y-4">
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-lg font-extrabold text-slate-800">Previous Classes</h2>
+                    <p class="text-xs text-slate-500 mt-1">Click any class to view its summary and open attendance.</p>
+                </div>
+                <button type="button" onclick="switchTeacherTab('home')" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold">Back to Home</button>
+            </div>
+
+            <div class="space-y-3">
+                {% for item in previous_sessions %}
+                <div class="rounded-2xl border border-slate-200 bg-slate-50 overflow-hidden">
+                    <button type="button" onclick="toggleHistorySummary('hist-sum-{{ item.session.id }}')" class="w-full text-left p-4 hover:bg-slate-100 transition flex flex-wrap items-center justify-between gap-3">
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 flex-1 text-xs">
+                            <div>
+                                <span class="text-[10px] uppercase font-bold text-slate-400 block">Grade Level</span>
+                                <span class="font-extrabold text-slate-800">{{ item.session.grade_level }}</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] uppercase font-bold text-slate-400 block">Section</span>
+                                <span class="font-extrabold text-slate-800">{{ item.sections_label }}</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] uppercase font-bold text-slate-400 block">Title</span>
+                                <span class="font-extrabold text-slate-800">{{ item.session.topic or item.session.subject }}</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] uppercase font-bold text-slate-400 block">Date</span>
+                                <span class="font-mono font-bold text-slate-700">{{ item.session.started_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                            </div>
+                        </div>
+                        <span class="text-xs font-bold text-teal-700 shrink-0"><i class="fa-solid fa-chevron-down mr-1"></i>Summary</span>
+                    </button>
+
+                    <div id="hist-sum-{{ item.session.id }}" class="hidden border-t border-slate-200 bg-white p-4 space-y-4">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div class="flex flex-wrap gap-4 text-xs">
+                                <div class="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                                    <span class="text-slate-500 block">Total Students Joined &amp; Learned</span>
+                                    <strong class="text-sm text-slate-800">{{ item.student_count }}</strong>
+                                </div>
+                                <div class="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                                    <span class="text-slate-500 block">Duration of the Class</span>
+                                    <strong class="text-sm text-slate-800">{{ item.duration_minutes }} min</strong>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-col items-end gap-2">
+                                <button type="button" onclick="openHistoryAttendance('{{ item.session.id }}')" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">
+                                    Open Attendance
+                                </button>
+                                <!-- Export Dropdown placed BELOW Open Attendance button, shown when attendance opens -->
+                                <div id="hist-export-wrap-{{ item.session.id }}" class="hidden relative">
+                                    <button type="button" onclick="toggleExportMenu('hist-export-menu-{{ item.session.id }}')" class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold inline-flex items-center gap-2">
+                                        <span>Export</span>
+                                        <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                                    </button>
+                                    <div id="hist-export-menu-{{ item.session.id }}" class="hidden absolute right-0 mt-1 w-32 rounded-xl border border-slate-200 bg-white shadow-lg py-1 z-30 text-xs">
+                                        <a href="/live-class/{{ item.session.id }}/export?fmt=pdf" class="block px-3.5 py-1.5 hover:bg-slate-100 text-slate-700 font-semibold">PDF</a>
+                                        <a href="/live-class/{{ item.session.id }}/export?fmt=xlsx" class="block px-3.5 py-1.5 hover:bg-slate-100 text-slate-700 font-semibold">Excel</a>
+                                        <a href="/live-class/{{ item.session.id }}/export?fmt=csv" class="block px-3.5 py-1.5 hover:bg-slate-100 text-slate-700 font-semibold">CSV</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="hist-att-{{ item.session.id }}" class="hidden overflow-x-auto bg-white border border-slate-200 rounded-xl">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead class="bg-slate-100 text-slate-700">
+                                    <tr>
+                                        <th class="p-2.5">Roll No</th>
+                                        <th class="p-2.5">Full Student Name</th>
+                                        <th class="p-2.5">ID</th>
+                                        <th class="p-2.5">Grade Level</th>
+                                        <th class="p-2.5">Section</th>
+                                        <th class="p-2.5">Attendance</th>
+                                        <th class="p-2.5">Duration (Min)</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    {% for r in item.attendance_rows %}
+                                    <tr>
+                                        <td class="p-2.5">{{ r.roll_number }}</td>
+                                        <td class="p-2.5 font-bold">{{ r.full_name }}</td>
+                                        <td class="p-2.5 font-mono">{{ r.student_code }}</td>
+                                        <td class="p-2.5">{{ r.grade_level }}</td>
+                                        <td class="p-2.5">{{ r.section }}</td>
+                                        <td class="p-2.5">{{ r.status }}</td>
+                                        <td class="p-2.5 font-mono">{{ r.duration_minutes }} min</td>
+                                    </tr>
+                                    {% else %}
+                                    <tr><td colspan="7" class="p-4 text-center text-slate-400">No students joined this class.</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                {% else %}
+                <div class="p-8 text-center text-slate-400 text-sm bg-slate-50 rounded-xl border border-slate-200">
+                    No previous live classes recorded yet.
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+
+    <!-- Active Classroom Page -->
+    <section id="tc-tab-classroom" class="tc-tab hidden">
+        {% if active_session %}
+        <div id="teacherClassroomStageRoot" class="min-h-screen w-full bg-[#061d46] text-white p-3 sm:p-5 flex flex-col justify-between gap-4 relative">
+            <!-- Hand-Raise Popup Toast Container (Lasts 1 minute) -->
+            <div id="handRaisePopupContainer" class="fixed top-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+            <!-- Compact Top Classroom Controls Bar (Pause button removed) -->
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-[#0b295e]/90 border border-white/15 rounded-2xl px-4 py-2.5">
+                <div class="flex items-center gap-3 min-w-0">
+                    <span class="px-2.5 py-0.5 rounded-md bg-rose-600 text-white text-[11px] font-black tracking-wider uppercase shrink-0">LIVE</span>
+                    <div class="truncate">
+                        <span class="text-sm font-black text-white">{{ active_session.topic or active_session.subject }}</span>
+                        <span class="text-xs text-sky-200 ml-2">{{ active_session.grade_level }} &bull; {{ active_session.subject }}</span>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" onclick="toggleLocalCam()" id="camBtn" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"><i class="fa-solid fa-video mr-1"></i>Camera</button>
+                    <button type="button" onclick="toggleLocalMic()" id="micBtn" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold"><i class="fa-solid fa-microphone mr-1"></i>Mic</button>
+                    <button type="button" onclick="toggleScreenShare()" id="screenShareBtn" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold"><i class="fa-solid fa-desktop mr-1"></i>Share Screen</button>
+                    <button type="button" onclick="toggleClassroomFullscreen('teacherClassroomStageRoot')" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold"><i class="fa-solid fa-expand mr-1"></i>Fullscreen</button>
+                    <button type="button" onclick="sessionAction('end')" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"><i class="fa-solid fa-stop mr-1"></i>End Class</button>
+                </div>
+            </div>
+
+            <!-- Main Classroom Body: Left Joined Students Column + Right Main Stage -->
+            <div class="grid grid-cols-12 gap-4 flex-1 items-stretch">
+                <!-- Left Column: Only Joined Students -->
+                <div class="col-span-12 sm:col-span-4 md:col-span-3 flex flex-col gap-3 max-h-[76vh] overflow-y-auto pr-1" id="studentFaceColumn">
+                    {% for r in active_attendance %}
+                    {% if r.has_joined %}
+                    <div id="student-tile-{{ r.student_id }}" onclick="openStudentSpotlight('{{ r.student_id }}')" class="cursor-pointer rounded-2xl overflow-hidden bg-[#0c2e6b] border-2 border-sky-400/60 hover:border-sky-300 transition relative h-36 sm:h-40 shrink-0 shadow-lg">
+                        <video id="remote-video-{{ r.student_id }}" autoplay playsinline class="w-full h-full object-cover hidden"></video>
+                        <div id="remote-avatar-{{ r.student_id }}" class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-b from-[#123c88] to-[#081d44] px-2 text-center">
+                            <span class="w-11 h-11 rounded-full bg-sky-500/30 border border-sky-300/40 text-white font-black text-sm flex items-center justify-center mb-1.5">{{ r.full_name[:2]|upper }}</span>
+                            <span class="text-xs font-extrabold text-white truncate max-w-full">{{ r.full_name }}</span>
+                        </div>
+                        <div class="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1 bg-black/65 backdrop-blur-xs px-2.5 py-1 rounded-lg text-[11px]">
+                            <span class="font-bold truncate">{{ r.full_name }}</span>
+                            <span class="text-emerald-300 font-bold shrink-0">{% if r.hand_raised %}✋ {% endif %}Joined</span>
+                        </div>
+                    </div>
+                    {% endif %}
+                    {% endfor %}
+                    <div id="emptyStudentsNotice" class="rounded-2xl bg-[#0c2e6b]/80 border border-white/15 p-5 text-center text-xs text-sky-200 {% if active_attendance|length > 0 %}hidden{% endif %}">
+                        Waiting for students to join...
+                    </div>
+                </div>
+
+                <!-- Right Main Stage: Teacher Face OR Screen Share -->
+                <div class="col-span-12 sm:col-span-8 md:col-span-9 relative rounded-3xl overflow-hidden bg-[#092454] border-2 border-white/20 min-h-[420px] sm:min-h-[540px] flex flex-col justify-between shadow-2xl">
+                    <!-- Floating Reactions Layer -->
+                    <div id="reactionLayer" class="pointer-events-none absolute inset-0 z-30 overflow-hidden"></div>
+
+                    <!-- Live Chat Feed Overlay (Messages last 1 minute on live screen, showing sender name) -->
+                    <div id="liveChatFeed" class="pointer-events-none absolute bottom-20 left-4 right-4 sm:right-auto sm:w-96 z-30 flex flex-col gap-1.5 max-h-60 overflow-hidden"></div>
+
+                    <!-- Top Stage Badges -->
+                    <div class="relative z-20 flex items-center justify-between p-4 gap-2">
+                        <span class="px-3 py-1 rounded-md bg-rose-600 text-white text-xs font-black tracking-wider uppercase shadow">LIVE</span>
+                        <span id="stageModeBadge" class="px-3 py-1 rounded-full bg-black/60 text-sky-200 text-xs font-bold">Teacher Camera — {{ user.full_name }}</span>
+                    </div>
+
+                    <!-- Primary Media Container -->
+                    <div class="absolute inset-0 w-full h-full flex items-center justify-center bg-[#071a3d]">
+                        <video id="teacherScreenStageVideo" autoplay playsinline muted class="w-full h-full object-contain hidden bg-black z-10"></video>
+
+                        <div id="teacherCameraBox" class="relative w-full h-full flex items-center justify-center transition-all duration-300">
+                            <video id="teacherFaceVideo" autoplay playsinline muted class="w-full h-full object-cover bg-black"></video>
+                            <div id="teacherFaceFallback" class="absolute inset-0 flex flex-col items-center justify-center text-sky-200/85 text-sm px-4 text-center pointer-events-none">
+                                <i class="fa-solid fa-video text-3xl mb-2 text-sky-400"></i>
+                                <span id="teacherCamHint">Starting camera... or click <strong>Camera</strong></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Spotlight Overlay Card -->
+                    <div id="studentSpotlightCard" class="hidden absolute top-14 right-4 z-30 w-72 sm:w-80 rounded-2xl bg-[#061838]/95 border-2 border-sky-400 p-3 shadow-2xl space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="text-[10px] uppercase font-black text-sky-300">Spotlight Student</div>
+                                <div id="spotlightStudentName" class="text-xs font-extrabold text-white truncate">Student</div>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button type="button" id="spotlightTalkBtn" onclick="toggleSpotlightSpeak()" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold">Talk</button>
+                                <button type="button" onclick="closeStudentSpotlight()" class="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold">✕</button>
+                            </div>
+                        </div>
+                        <video id="spotlightFaceVideo" autoplay playsinline class="w-full h-40 object-cover rounded-xl bg-black"></video>
+                        <video id="spotlightScreenVideo" autoplay playsinline class="w-full h-28 object-contain rounded-xl bg-black hidden"></video>
+                    </div>
+
+                    <!-- Bottom Floating Chat Bar -->
+                    <div class="relative z-20 p-3 sm:p-4 flex items-center gap-2 sm:gap-3">
+                        <button type="button" onclick="sendReaction('👍')" class="w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-xs border border-white/30 flex items-center justify-center text-lg shrink-0" title="Like">👍</button>
+                        <form onsubmit="submitFloatingComment(event)" class="flex-1 flex items-center bg-white/15 hover:bg-white/20 backdrop-blur-xs border border-white/30 rounded-full px-4 py-1.5 gap-2">
+                            <input type="text" id="floatingCommentInput" placeholder="Chat..." class="w-full bg-transparent text-white placeholder-white/75 text-xs sm:text-sm focus:outline-none">
+                            <button type="button" onclick="sendReaction('❤️')" class="text-base hover:scale-110 transition" title="Heart">❤️</button>
+                            <button type="button" onclick="sendReaction('😊')" class="text-base hover:scale-110 transition" title="Smile">😊</button>
+                            <button type="submit" class="px-3 py-1 rounded-full bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold shrink-0">Send</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="bg-white border border-slate-200 rounded-2xl p-8 text-center text-slate-600 text-sm">
+            No Active Class
+        </div>
+        {% endif %}
+    </section>
+
+    <!-- Class Summary Page (Automatically shown when class ends; Export buttons removed; Attendance button opens tabular attendance) -->
+    <section id="tc-tab-summary" class="tc-tab hidden space-y-4">
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                    <h2 class="text-lg font-extrabold text-slate-800">Class Summary (Teacher View)</h2>
+                    <p class="text-xs text-slate-500">Automatically generated when a class ends.</p>
+                </div>
+                <div class="flex flex-col items-end gap-2">
+                    <button type="button" onclick="toggleSummaryAttendanceTable()" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">
+                        Attendance
+                    </button>
+                    {% if summary_session %}
+                    <div id="summaryExportDropdownWrap" class="hidden relative">
+                        <button type="button" onclick="toggleExportMenu('summaryExportMenu')" class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold inline-flex items-center gap-2">
+                            <span>Export</span>
+                            <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                        </button>
+                        <div id="summaryExportMenu" class="hidden absolute right-0 mt-1 w-32 rounded-xl border border-slate-200 bg-white shadow-lg py-1 z-30 text-xs">
+                            <a href="/live-class/{{ summary_session.id }}/export?fmt=pdf" class="block px-3.5 py-1.5 hover:bg-slate-100 text-slate-700 font-semibold">PDF</a>
+                            <a href="/live-class/{{ summary_session.id }}/export?fmt=xlsx" class="block px-3.5 py-1.5 hover:bg-slate-100 text-slate-700 font-semibold">Excel</a>
+                            <a href="/live-class/{{ summary_session.id }}/export?fmt=csv" class="block px-3.5 py-1.5 hover:bg-slate-100 text-slate-700 font-semibold">CSV</a>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% if summary_session %}
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-3 text-xs">
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200"><span class="text-slate-500 block">Class Title</span><strong class="text-sm text-slate-800">{{ summary_session.topic or summary_session.subject }}</strong></div>
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200"><span class="text-slate-500 block">Grade Level</span><strong class="text-sm text-slate-800">{{ summary_session.grade_level }}</strong></div>
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200"><span class="text-slate-500 block">Subject</span><strong class="text-sm text-slate-800">{{ summary_session.subject }}</strong></div>
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200"><span class="text-slate-500 block">Total Number of Students</span><strong class="text-sm text-slate-800">{{ summary_attendance|length }}</strong></div>
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200"><span class="text-slate-500 block">Duration</span><strong class="text-sm text-slate-800">{{ summary_duration }} min</strong></div>
+            </div>
+
+            <div id="summaryAttendanceTableWrap" class="hidden overflow-x-auto bg-white border border-slate-200 rounded-xl mt-4">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead class="bg-slate-100 text-slate-700">
+                        <tr>
+                            <th class="p-2.5">Roll No</th>
+                            <th class="p-2.5">Full Student Name</th>
+                            <th class="p-2.5">ID</th>
+                            <th class="p-2.5">Grade Level</th>
+                            <th class="p-2.5">Section</th>
+                            <th class="p-2.5">Attendance</th>
+                            <th class="p-2.5">Duration (Min)</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for r in summary_attendance %}
+                        <tr>
+                            <td class="p-2.5">{{ r.roll_number }}</td>
+                            <td class="p-2.5 font-bold">{{ r.full_name }}</td>
+                            <td class="p-2.5 font-mono">{{ r.student_code }}</td>
+                            <td class="p-2.5">{{ r.grade_level }}</td>
+                            <td class="p-2.5">{{ r.section }}</td>
+                            <td class="p-2.5">{{ r.status }}</td>
+                            <td class="p-2.5 font-mono">{{ r.duration_minutes }} min</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="7" class="p-4 text-center text-slate-400">No joined students in this session.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- Previous Classes Page (With Attendance Table) -->
+    <section id="tc-tab-previous" class="tc-tab hidden space-y-4">
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+            <h2 class="text-lg font-extrabold text-slate-800">Previous Classes &amp; Attendance</h2>
+            <div class="space-y-4">
+                {% for item in previous_sessions %}
+                <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-black text-slate-800">{{ item.session.topic or item.session.subject }}</h3>
+                            <p class="text-xs text-slate-500">{{ item.session.grade_level }} &bull; {{ item.sections_label }} &bull; {{ item.session.subject }} &bull; {{ item.duration_minutes }} min</p>
+                        </div>
+                        <button type="button" onclick="togglePrevAttendance('prev-att-{{ item.session.id }}')" class="px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Attendance</button>
+                    </div>
+                    <div id="prev-att-{{ item.session.id }}" class="overflow-x-auto bg-white border border-slate-200 rounded-xl">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead class="bg-slate-100 text-slate-700">
+                                <tr>
+                                    <th class="p-2">Roll No</th>
+                                    <th class="p-2">Full Student Name</th>
+                                    <th class="p-2">ID</th>
+                                    <th class="p-2">Grade Level</th>
+                                    <th class="p-2">Section</th>
+                                    <th class="p-2">Attendance</th>
+                                    <th class="p-2">Duration (Min)</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                {% for r in item.attendance_rows %}
+                                <tr>
+                                    <td class="p-2">{{ r.roll_number }}</td>
+                                    <td class="p-2 font-bold">{{ r.full_name }}</td>
+                                    <td class="p-2 font-mono">{{ r.student_code }}</td>
+                                    <td class="p-2">{{ r.grade_level }}</td>
+                                    <td class="p-2">{{ r.section }}</td>
+                                    <td class="p-2">{{ r.status }}</td>
+                                    <td class="p-2 font-mono">{{ r.duration_minutes }} min</td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="7" class="p-3 text-center text-slate-400">No joined students.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% else %}
+                <div class="p-8 text-center text-slate-400 text-sm">No previous classes recorded yet.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+</div>
+
+<script>
+let ACTIVE_SESSION_ID = "{{ active_session.id if active_session and active_session.status.value != 'ENDED' else '' }}";
+const MY_USER_ID = "{{ user.id }}";
+const MY_FULL_NAME = {{ user.full_name | tojson }};
+const RTC_CONFIG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
+
+const HAND_POPUP_DURATION_MS = 60 * 1000;  // 1 minute popup when a student raises hand
+const CHAT_MESSAGE_DURATION_MS = 60 * 1000;  // 1 minute on the live screen
+
+let localStream = null;
+let screenStream = null;
+let micMuted = false;
+let liveWs = null;
+let spotlightStudentId = null;
+
+const peerConnections = {};
+const remoteFaceStreams = {};
+const remoteScreenStreams = {};
+const studentMetaMap = {};
+const seenHandRaisedStudents = new Set();
+
+{% for r in active_attendance %}
+studentMetaMap["{{ r.student_id }}"] = {
+    full_name: {{ r.full_name | tojson }},
+    can_speak: {{ 'true' if r.can_speak else 'false' }}
+};
+{% if r.hand_raised %}
+seenHandRaisedStudents.add("{{ r.student_id }}");
+{% endif %}
+{% endfor %}
+
+function applyFocusMode(tabName) {
+    if (tabName === "classroom" && ACTIVE_SESSION_ID) {
+        document.body.classList.add("live-focus-active");
+    } else {
+        document.body.classList.remove("live-focus-active");
+    }
+}
+
+function switchTeacherTab(tabName) {
+    document.querySelectorAll(".tc-tab").forEach(el => el.classList.add("hidden"));
+    const target = document.getElementById("tc-tab-" + tabName);
+    if (target) target.classList.remove("hidden");
+    applyFocusMode(tabName);
+    if (tabName === "classroom" && ACTIVE_SESSION_ID && !localStream) {
+        startTeacherCameraStream();
+    }
+}
+
+function openStartOnlineClassPage() {
+    switchTeacherTab("start-class");
+}
+
+function openPreviousClassesPage() {
+    switchTeacherTab("previous-history");
+}
+
+function toggleExportMenu(menuId) {
+    const menu = document.getElementById(menuId);
+    if (menu) menu.classList.toggle("hidden");
+}
+
+function toggleSummaryAttendanceTable() {
+    const wrap = document.getElementById("summaryAttendanceTableWrap");
+    const expWrap = document.getElementById("summaryExportDropdownWrap");
+    if (!wrap) return;
+    wrap.classList.toggle("hidden");
+    const isOpen = !wrap.classList.contains("hidden");
+    if (expWrap) expWrap.classList.toggle("hidden", !isOpen);
+    if (!isOpen) {
+        const menu = document.getElementById("summaryExportMenu");
+        if (menu) menu.classList.add("hidden");
+    }
+}
+
+function openHistoryAttendance(sessionId) {
+    const attEl = document.getElementById("hist-att-" + sessionId);
+    const expWrap = document.getElementById("hist-export-wrap-" + sessionId);
+    if (!attEl) return;
+    attEl.classList.toggle("hidden");
+    const isOpen = !attEl.classList.contains("hidden");
+    if (expWrap) expWrap.classList.toggle("hidden", !isOpen);
+    if (!isOpen) {
+        const menu = document.getElementById("hist-export-menu-" + sessionId);
+        if (menu) menu.classList.add("hidden");
+    }
+}
+
+function togglePrevAttendance(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle("hidden");
+}
+
+function toggleHistorySummary(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle("hidden");
+}
+
+function toggleClassroomFullscreen(elementId) {
+    const el = document.getElementById(elementId) || document.documentElement;
+    if (!document.fullscreenElement) {
+        if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+    } else if (document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+    }
+}
+
+function showHandRaisePopup(studentName) {
+    const container = document.getElementById("handRaisePopupContainer");
+    if (!container) return;
+    const toast = document.createElement("div");
+    toast.className = "bg-amber-400 text-slate-950 border border-amber-200 rounded-2xl px-4 py-3 shadow-2xl text-xs font-extrabold flex items-center gap-2.5";
+    toast.innerHTML = `<span class="text-lg">✋</span><div><div>Hand Raised</div><div class="font-bold text-slate-900">${studentName || "A student"} raised their hand</div></div>`;
+    container.appendChild(toast);
+    setTimeout(() => {
+        toast.remove();
+    }, HAND_POPUP_DURATION_MS);
+}
+
+function appendLiveChatMessage(senderName, messageText) {
+    const feed = document.getElementById("liveChatFeed");
+    if (!feed || !messageText) return;
+    const item = document.createElement("div");
+    item.className = "bg-slate-950/85 border border-white/20 rounded-xl px-3 py-1.5 text-xs shadow-lg";
+    item.innerHTML = `<span class="font-black text-sky-300 mr-1.5">${senderName || "Participant"}:</span><span class="text-white break-words">${messageText}</span>`;
+    feed.appendChild(item);
+    setTimeout(() => {
+        item.remove();
+    }, CHAT_MESSAGE_DURATION_MS);
+}
+
+function syncTeacherStageLayout() {
+    const scrVideo = document.getElementById("teacherScreenStageVideo");
+    const camBox = document.getElementById("teacherCameraBox");
+    const badge = document.getElementById("stageModeBadge");
+    const isSharing = Boolean(screenStream && screenStream.getVideoTracks().some(t => t.readyState === "live" && t.enabled));
+
+    if (isSharing) {
+        if (scrVideo) {
+            scrVideo.srcObject = screenStream;
+            scrVideo.classList.remove("hidden");
+            scrVideo.play().catch(() => {});
+        }
+        if (camBox) {
+            camBox.className = "relative z-20 self-end mb-20 mr-4 w-44 sm:w-56 h-28 sm:h-36 rounded-2xl overflow-hidden border-2 border-sky-400 shadow-2xl bg-slate-950 transition-all duration-300";
+        }
+        if (badge) badge.textContent = "Screen Sharing (Camera Minimized)";
+    } else {
+        if (scrVideo) {
+            scrVideo.classList.add("hidden");
+            scrVideo.srcObject = null;
+        }
+        if (camBox) {
+            camBox.className = "relative w-full h-full flex items-center justify-center transition-all duration-300";
+        }
+        if (badge) badge.textContent = "Teacher Camera — {{ user.full_name }}";
+    }
+}
+
+function attachMediaStream(videoEl, stream) {
+    if (!videoEl || !stream) return;
+    videoEl.srcObject = stream;
+    videoEl.muted = true;
+    videoEl.playsInline = true;
+    const p = videoEl.play();
+    if (p && typeof p.catch === "function") p.catch(() => {});
+}
+
+function ensureStudentTile(studentId, fullName) {
+    const col = document.getElementById("studentFaceColumn");
+    if (!col || !studentId || studentId === MY_USER_ID) return null;
+    const emptyNotice = document.getElementById("emptyStudentsNotice");
+    if (emptyNotice) emptyNotice.classList.add("hidden");
+
+    let tile = document.getElementById("student-tile-" + studentId);
+    const displayName = (studentMetaMap[studentId] && studentMetaMap[studentId].full_name) || fullName || "Student";
+    const initials = displayName.trim().slice(0, 2).toUpperCase() || "ST";
+
+    if (!tile) {
+        tile = document.createElement("div");
+        tile.id = "student-tile-" + studentId;
+        tile.className = "cursor-pointer rounded-2xl overflow-hidden bg-[#0c2e6b] border-2 border-sky-400/60 hover:border-sky-300 transition relative h-36 sm:h-40 shrink-0 shadow-lg";
+        tile.onclick = () => openStudentSpotlight(studentId);
+        tile.innerHTML = `
+            <video id="remote-video-${studentId}" autoplay playsinline class="w-full h-full object-cover hidden"></video>
+            <div id="remote-avatar-${studentId}" class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-b from-[#123c88] to-[#081d44] px-2 text-center">
+                <span class="w-11 h-11 rounded-full bg-sky-500/30 border border-sky-300/40 text-white font-black text-sm flex items-center justify-center mb-1.5">${initials}</span>
+                <span class="text-xs font-extrabold text-white truncate max-w-full">${displayName}</span>
+            </div>
+            <div class="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1 bg-black/65 backdrop-blur-xs px-2.5 py-1 rounded-lg text-[11px]">
+                <span class="font-bold truncate">${displayName}</span>
+                <span class="text-emerald-300 font-bold shrink-0">Joined</span>
+            </div>
+        `;
+        if (emptyNotice) {
+            col.insertBefore(tile, emptyNotice);
+        } else {
+            col.appendChild(tile);
+        }
+    }
+    return tile;
+}
+
+function renderStudentStream(studentId, stream, isScreen = false) {
+    ensureStudentTile(studentId);
+    if (isScreen) {
+        remoteScreenStreams[studentId] = stream;
+    } else {
+        remoteFaceStreams[studentId] = stream;
+        const vid = document.getElementById("remote-video-" + studentId);
+        const avatar = document.getElementById("remote-avatar-" + studentId);
+        if (vid) {
+            vid.srcObject = stream;
+            vid.play().catch(() => {});
+            vid.classList.remove("hidden");
+        }
+        if (avatar) avatar.classList.add("hidden");
+    }
+    if (spotlightStudentId === studentId) {
+        refreshSpotlightCard(studentId);
+    }
+}
+
+function refreshSpotlightCard(studentId) {
+    const faceVid = document.getElementById("spotlightFaceVideo");
+    const scrVid = document.getElementById("spotlightScreenVideo");
+    const faceStream = remoteFaceStreams[studentId] || null;
+    const scrStream = remoteScreenStreams[studentId] || null;
+
+    if (faceVid) {
+        faceVid.srcObject = faceStream;
+        if (faceStream) faceVid.play().catch(() => {});
+    }
+    if (scrVid) {
+        if (scrStream) {
+            scrVid.srcObject = scrStream;
+            scrVid.classList.remove("hidden");
+            scrVid.play().catch(() => {});
+        } else {
+            scrVid.srcObject = null;
+            scrVid.classList.add("hidden");
+        }
+    }
+}
+
+function openStudentSpotlight(studentId) {
+    spotlightStudentId = studentId;
+    const card = document.getElementById("studentSpotlightCard");
+    if (!card) return;
+    const meta = studentMetaMap[studentId] || { full_name: "Student", can_speak: false };
+    document.getElementById("spotlightStudentName").textContent = meta.full_name;
+    const talkBtn = document.getElementById("spotlightTalkBtn");
+    if (talkBtn) talkBtn.textContent = meta.can_speak ? "Mute" : "Talk";
+    card.classList.remove("hidden");
+    refreshSpotlightCard(studentId);
+}
+
+function closeStudentSpotlight() {
+    spotlightStudentId = null;
+    const card = document.getElementById("studentSpotlightCard");
+    if (card) card.classList.add("hidden");
+}
+
+async function toggleSpotlightSpeak() {
+    if (!spotlightStudentId || !ACTIVE_SESSION_ID) return;
+    await fetch(`/live-class/${ACTIVE_SESSION_ID}/permission/${spotlightStudentId}`, { method: "POST" });
+    window.location.reload();
+}
+
+function attachLocalTracksToPeer(pc) {
+    const existingSenders = pc.getSenders();
+    const existingTrackIds = new Set(existingSenders.map(s => s.track && s.track.id).filter(Boolean));
+    if (localStream) {
+        localStream.getTracks().forEach(track => {
+            if (!existingTrackIds.has(track.id)) pc.addTrack(track, localStream);
+        });
+    }
+    if (screenStream) {
+        screenStream.getTracks().forEach(track => {
+            if (!existingTrackIds.has(track.id)) pc.addTrack(track, screenStream);
+        });
+    }
+}
+
+function getOrCreatePeer(remoteUserId) {
+    if (peerConnections[remoteUserId]) return peerConnections[remoteUserId];
+    const pc = new RTCPeerConnection(RTC_CONFIG);
+    peerConnections[remoteUserId] = pc;
+    attachLocalTracksToPeer(pc);
+
+    pc.onicecandidate = (event) => {
+        if (event.candidate && liveWs && liveWs.readyState === WebSocket.OPEN) {
+            liveWs.send(JSON.stringify({
+                type: "ice_candidate",
+                target_user_id: remoteUserId,
+                payload: event.candidate,
+            }));
+        }
+    };
+
+    pc.ontrack = (event) => {
+        const stream = (event.streams && event.streams[0]) || new MediaStream([event.track]);
+        const isScreenTrack = event.track.label && /screen|window|display|monitor/i.test(event.track.label);
+        renderStudentStream(remoteUserId, stream, Boolean(isScreenTrack));
+    };
+
+    return pc;
+}
+
+async function createAndSendOffer(remoteUserId) {
+    if (!remoteUserId || remoteUserId === MY_USER_ID) return;
+    const pc = getOrCreatePeer(remoteUserId);
+    attachLocalTracksToPeer(pc);
+    try {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        if (liveWs && liveWs.readyState === WebSocket.OPEN) {
+            liveWs.send(JSON.stringify({
+                type: "webrtc_offer",
+                target_user_id: remoteUserId,
+                payload: pc.localDescription,
+            }));
+        }
+    } catch (_) {}
+}
+
+function spawnReactionBubble(emoji, senderName) {
+    const layer = document.getElementById("reactionLayer");
+    if (!layer) return;
+    const el = document.createElement("div");
+    el.className = "floating-reaction absolute bottom-20 right-10 text-2xl flex items-center gap-1 bg-black/40 px-2.5 py-1 rounded-full";
+    el.innerHTML = `<span>${emoji}</span><span class="text-[11px] font-bold text-white">${senderName || ""}</span>`;
+    layer.appendChild(el);
+    setTimeout(() => el.remove(), 1650);
+}
+
+async function pollJoinedStudents() {
+    if (!ACTIVE_SESSION_ID) return;
+    try {
+        const res = await fetch(`/live-class/${ACTIVE_SESSION_ID}/state`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const emptyNotice = document.getElementById("emptyStudentsNotice");
+        let anyJoined = false;
+        if (Array.isArray(data.participants)) {
+            for (const p of data.participants) {
+                if (p.student_id && p.student_id !== MY_USER_ID && p.has_joined) {
+                    anyJoined = true;
+                    studentMetaMap[p.student_id] = {
+                        full_name: p.full_name || "Student",
+                        can_speak: Boolean(p.can_speak),
+                    };
+                    ensureStudentTile(p.student_id, p.full_name);
+                    if (p.hand_raised && !seenHandRaisedStudents.has(p.student_id)) {
+                        seenHandRaisedStudents.add(p.student_id);
+                        showHandRaisePopup(p.full_name || "Student");
+                    } else if (!p.hand_raised) {
+                        seenHandRaisedStudents.delete(p.student_id);
+                    }
+                }
+            }
+        }
+        if (emptyNotice) {
+            emptyNotice.classList.toggle("hidden", anyJoined);
+        }
+    } catch (_) {}
+}
+
+function initLiveRoomSignaling() {
+    if (!ACTIVE_SESSION_ID) return;
+    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+    liveWs = new WebSocket(`${proto}//${window.location.host}/ws/live-class/${ACTIVE_SESSION_ID}`);
+
+    liveWs.onmessage = async (event) => {
+        let msg;
+        try { msg = JSON.parse(event.data); } catch (_) { return; }
+        const fromId = msg.from_user_id ? String(msg.from_user_id) : null;
+
+        if (msg.type === "room_peers" && Array.isArray(msg.peers)) {
+            for (const p of msg.peers) {
+                if (p.user_id && p.user_id !== MY_USER_ID) {
+                    studentMetaMap[p.user_id] = { full_name: p.full_name || "Student", can_speak: false };
+                    if (String(p.role || "").toUpperCase() === "STUDENT") {
+                        ensureStudentTile(p.user_id, p.full_name);
+                    }
+                    await createAndSendOffer(p.user_id);
+                }
+            }
+        } else if (msg.type === "peer_joined" && msg.user_id && msg.user_id !== MY_USER_ID) {
+            studentMetaMap[msg.user_id] = { full_name: msg.full_name || "Student", can_speak: false };
+            if (String(p_role = String(msg.role || "").toUpperCase()) === "STUDENT") {
+                ensureStudentTile(msg.user_id, msg.full_name);
+            }
+            await createAndSendOffer(msg.user_id);
+        } else if (msg.type === "webrtc_offer" && fromId && fromId !== MY_USER_ID) {
+            const pc = getOrCreatePeer(fromId);
+            await pc.setRemoteDescription(new RTCSessionDescription(msg.payload));
+            attachLocalTracksToPeer(pc);
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            liveWs.send(JSON.stringify({
+                type: "webrtc_answer",
+                target_user_id: fromId,
+                payload: pc.localDescription,
+            }));
+        } else if (msg.type === "webrtc_answer" && fromId && fromId !== MY_USER_ID) {
+            const pc = peerConnections[fromId];
+            if (pc && pc.signalingState !== "stable") {
+                await pc.setRemoteDescription(new RTCSessionDescription(msg.payload));
+            }
+        } else if (msg.type === "ice_candidate" && fromId && fromId !== MY_USER_ID && msg.payload) {
+            const pc = peerConnections[fromId];
+            if (pc && pc.remoteDescription) {
+                try { await pc.addIceCandidate(new RTCIceCandidate(msg.payload)); } catch (_) {}
+            }
+        } else if (msg.type === "reaction") {
+            spawnReactionBubble(msg.emoji || "👍", msg.from_name || "");
+        } else if (msg.type === "chat_message") {
+            appendLiveChatMessage(msg.from_name || "Participant", msg.body || "");
+        } else if (msg.type === "hand_raised") {
+            if (msg.raised !== false) {
+                const sName = msg.from_name || (fromId && studentMetaMap[fromId] && studentMetaMap[fromId].full_name) || "Student";
+                showHandRaisePopup(sName);
+            }
+        } else if (msg.type === "peer_left" && msg.user_id) {
+            const tile = document.getElementById("student-tile-" + msg.user_id);
+            if (tile) tile.remove();
+            if (peerConnections[msg.user_id]) {
+                peerConnections[msg.user_id].close();
+                delete peerConnections[msg.user_id];
+            }
+            if (spotlightStudentId === msg.user_id) closeStudentSpotlight();
+        }
+    };
+}
+
+async function startTeacherCameraStream() {
+    const vid = document.getElementById("teacherFaceVideo");
+    const fallback = document.getElementById("teacherFaceFallback");
+    const hint = document.getElementById("teacherCamHint");
+    if (!vid) return;
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (fallback) fallback.classList.remove("hidden");
+        if (hint) hint.textContent = "Browser camera API unavailable on this URL. Use http://localhost:8000 or http://127.0.0.1:8000.";
+        return;
+    }
+
+    const attempts = [
+        { video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true },
+        { video: true, audio: true },
+        { video: true, audio: false },
+    ];
+
+    let stream = null;
+    let lastErr = null;
+    for (const constraints of attempts) {
+        try {
+            stream = await navigator.mediaDevices.getUserMedia(constraints);
+            if (stream) break;
+        } catch (err) {
+            lastErr = err;
+        }
+    }
+
+    if (!stream) {
+        if (fallback) fallback.classList.remove("hidden");
+        if (hint) hint.textContent = "Camera unavailable: " + (lastErr && lastErr.message ? lastErr.message : "Allow camera permission or check device.");
+        return;
+    }
+
+    localStream = stream;
+    vid.style.display = "block";
+    vid.style.visibility = "visible";
+    vid.style.opacity = "1";
+    attachMediaStream(vid, localStream);
+    vid.onloadedmetadata = () => {
+        vid.play().catch(() => {});
+    };
+    if (fallback) fallback.classList.add("hidden");
+
+    for (const [uid, pc] of Object.entries(peerConnections)) {
+        attachLocalTracksToPeer(pc);
+        await createAndSendOffer(uid);
+    }
+}
+
+async function toggleLocalCam() {
+    const vid = document.getElementById("teacherFaceVideo");
+    const fallback = document.getElementById("teacherFaceFallback");
+    const hint = document.getElementById("teacherCamHint");
+    if (!vid) return;
+
+    if (!localStream) {
+        await startTeacherCameraStream();
+    } else {
+        const vTracks = localStream.getVideoTracks();
+        if (vTracks.length) {
+            vTracks[0].enabled = !vTracks[0].enabled;
+            if (fallback) fallback.classList.toggle("hidden", vTracks[0].enabled);
+            if (hint && !vTracks[0].enabled) hint.textContent = "Camera is turned off. Click Camera to turn on.";
+        }
+    }
+}
+
+function toggleLocalMic() {
+    if (!localStream) return;
+    micMuted = !micMuted;
+    localStream.getAudioTracks().forEach(t => { t.enabled = !micMuted; });
+    const btn = document.getElementById("micBtn");
+    if (btn) btn.innerHTML = micMuted ? '<i class="fa-solid fa-microphone-slash mr-1"></i>Unmuted' : '<i class="fa-solid fa-microphone mr-1"></i>Mic';
+}
+
+async function toggleScreenShare() {
+    if (screenStream) {
+        screenStream.getTracks().forEach(t => t.stop());
+        screenStream = null;
+        syncTeacherStageLayout();
+        return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) return;
+    try {
+        screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+        const track = screenStream.getVideoTracks()[0];
+        if (track) {
+            track.onended = () => {
+                screenStream = null;
+                syncTeacherStageLayout();
+            };
+        }
+        syncTeacherStageLayout();
+        for (const uid of Object.keys(peerConnections)) {
+            await createAndSendOffer(uid);
+        }
+    } catch (_) {}
+}
+
+function sendReaction(emoji) {
+    spawnReactionBubble(emoji, "You");
+    if (liveWs && liveWs.readyState === WebSocket.OPEN) {
+        liveWs.send(JSON.stringify({ type: "reaction", emoji }));
+    }
+}
+
+async function submitFloatingComment(e) {
+    e.preventDefault();
+    const inp = document.getElementById("floatingCommentInput");
+    if (!inp || !inp.value.trim() || !ACTIVE_SESSION_ID) return;
+    const textVal = inp.value.trim();
+    inp.value = "";
+    appendLiveChatMessage(MY_FULL_NAME || "Teacher", textVal);
+    if (liveWs && liveWs.readyState === WebSocket.OPEN) {
+        liveWs.send(JSON.stringify({ type: "chat_message", body: textVal }));
+    }
+    const fd = new FormData();
+    fd.append("body", textVal);
+    await fetch(`/live-class/${ACTIVE_SESSION_ID}/chat`, { method: "POST", body: fd }).catch(() => {});
+}
+
+async function sessionAction(action) {
+    if (!ACTIVE_SESSION_ID) return;
+    const endedId = ACTIVE_SESSION_ID;
+    const fd = new FormData();
+    fd.append("action", action);
+    await fetch(`/live-class/${endedId}/status`, { method: "POST", body: fd });
+    if (action === "end") {
+        ACTIVE_SESSION_ID = "";
+        if (liveWs) {
+            try { liveWs.close(); } catch (_) {}
+            liveWs = null;
+        }
+        if (localStream) {
+            localStream.getTracks().forEach(t => t.stop());
+            localStream = null;
+        }
+        document.body.classList.remove("live-focus-active");
+        window.location.href = `/live-class?session_id=${endedId}&view=summary`;
+    } else {
+        window.location.reload();
+    }
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+    const initialTab = "{{ active_tab or 'home' }}";
+    switchTeacherTab(initialTab);
+    if (initialTab === "classroom" && ACTIVE_SESSION_ID) {
+        startTeacherCameraStream();
+    }
+    initLiveRoomSignaling();
+    pollJoinedStudents();
+    setInterval(pollJoinedStudents, 3000);
+});
+
+function toggleAllLiveSections() {
+    const boxes = Array.from(document.querySelectorAll(".live-section-checkbox"));
+    if (!boxes.length) return;
+    const allChecked = boxes.every(b => b.checked);
+    boxes.forEach(b => { b.checked = !allChecked; });
+}
+(function attachLiveClassSectionValidation() {
+    const form = document.getElementById("startLiveClassForm");
+    if (!form) return;
+    form.addEventListener("submit", function (e) {
+        const checked = form.querySelectorAll(".live-section-checkbox:checked");
+        if (!checked.length) {
+            e.preventDefault();
+            alert("Please select at least one section (Section 1 to Section 10) for this online class.");
+        }
+    });
+})();
+
+</script>
+{% endblock %}

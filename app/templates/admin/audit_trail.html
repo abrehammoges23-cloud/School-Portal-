@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}System Audit Trail - SmartExam{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Top Header Banner -->
+    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+            <h1 class="text-2xl font-black text-slate-800 tracking-tight flex items-center space-x-2">
+                <i class="fa-solid fa-list text-red-600"></i>
+                System Audit Trail
+            </h1>
+            <p class="text-sm text-slate-500 mt-1">Immutable read-only log of system actions performed by administrators.</p>
+        </div>
+        <a href="/admin/dashboard" class="text-xs text-indigo-600 hover:text-indigo-800 font-bold flex items-center space-x-1">
+            <span>Back to Dashboard</span>
+            <i class="fa-solid fa-arrow-right text-[10px]"></i>
+        </a>
+    </div>
+
+    <!-- Read-only Notice -->
+    <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex items-center space-x-3">
+        <i class="fa-solid fa-shield-halved text-amber-600 text-xl"></i>
+        <div>
+            <h4 class="font-bold text-sm">SUPER_ADMIN Only — Read-Only</h4>
+            <p class="text-xs text-amber-700">This trail cannot be edited or deleted from this page. It is a faithful, newest-first record of system activity.</p>
+        </div>
+    </div>
+
+    <!-- Empty State -->
+    {% if not audit_logs %}
+    <div class="bg-white p-12 rounded-2xl shadow-sm border border-slate-200 text-center">
+        <div class="w-16 h-16 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center text-2xl mx-auto mb-4">
+            <i class="fa-solid fa-inbox"></i>
+        </div>
+        <h3 class="font-bold text-slate-800 text-sm">No audit records yet.</h3>
+        <p class="text-xs text-slate-500 mt-1">System actions will appear here newest-first as administrators perform them.</p>
+    </div>
+    {% else %}
+
+    <!-- Audit Log Table -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+            <div class="flex items-center space-x-2">
+                <span class="w-2 h-2 rounded-full bg-red-500"></span>
+                <h3 class="font-bold text-slate-800 text-sm">Audit Log Entries ({{ audit_logs|length }})</h3>
+            </div>
+            <span class="text-xs text-slate-500 font-mono">Ordered by created_at descending &bull; Showing {{ offset + 1 }} to {{ offset + audit_logs|length }}</span>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="bg-slate-100/70 text-slate-600 text-xs uppercase tracking-wider">
+                        <th class="p-3 pl-5">Time (UTC)</th>
+                        <th class="p-3">Actor</th>
+                        <th class="p-3">Role</th>
+                        <th class="p-3">Action</th>
+                        <th class="p-3">Target Type</th>
+                        <th class="p-3">Target ID</th>
+                        <th class="p-3">Details</th>
+                        <th class="p-3 text-right pr-5">IP Address</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for log in audit_logs %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="p-3 pl-5 text-slate-600 font-mono text-xs">{{ log.created_at.strftime('%b %d, %H:%M:%S') if log.created_at else '-' }}</td>
+                        <td class="p-3 font-semibold text-slate-800">{{ log.actor_label or 'Unknown' }}</td>
+                        <td class="p-3">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold
+                                {% if log.actor_role == 'SUPER_ADMIN' %}bg-amber-100 text-amber-800 border border-amber-200
+                                {% elif log.actor_role == 'STANDARD_ADMIN' %}bg-sky-100 text-sky-800 border border-sky-200
+                                {% elif log.actor_role == 'TEACHER' %}bg-indigo-100 text-indigo-800 border border-indigo-200
+                                {% else %}bg-slate-100 text-slate-600 border border-slate-200 {% endif %}">
+                                {{ log.actor_role or '-' }}
+                            </span>
+                        </td>
+                        <td class="p-3 text-slate-700 font-mono text-xs">{{ log.action }}</td>
+                        <td class="p-3 text-slate-600 text-xs">{{ log.target_type or '-' }}</td>
+                        <td class="p-3 text-slate-600 font-mono text-xs">{{ log.target_id or '-' }}</td>
+                        <td class="p-3 text-slate-700 text-xs max-w-[300px] truncate">{{ log.details or '-' }}</td>
+                        <td class="p-3 text-right pr-5 text-slate-600 font-mono text-xs">{{ log.ip_address or '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination (read-only, no edit/delete) -->
+        <div class="p-4 border-t border-slate-100 flex justify-between items-center text-xs">
+            <div>
+                {% if offset > 0 %}
+                <a href="/admin/audit-trail?limit={{ limit }}&offset={{ offset - limit }}" class="text-indigo-600 hover:text-indigo-800 font-semibold">&larr; Previous</a>
+                {% else %}
+                <span class="text-slate-400">&larr; Previous</span>
+                {% endif %}
+            </div>
+            <div class="text-slate-500 font-mono">
+                Page {{ (offset // limit) + 1 }}
+            </div>
+            <div>
+                {% if audit_logs|length == limit %}
+                <a href="/admin/audit-trail?limit={{ limit }}&offset={{ offset + limit }}" class="text-indigo-600 hover:text-indigo-800 font-semibold">Next &rarr;</a>
+                {% else %}
+                <span class="text-slate-400">Next &rarr;</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

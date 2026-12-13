@@ -1,0 +1,1027 @@
+{% extends "base.html" %}
+
+{% block title %}Course Digital Library{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-3 border-b border-slate-200">
+        <div>
+            <h1 class="text-2xl font-black text-slate-800 tracking-tight">Course Digital Library</h1>
+            <p class="text-xs text-slate-500">Upload course books, audio, videos, or YouTube audio/video links organized by Subject and Unit, and open any material in the built-in portal viewer.</p>
+        </div>
+        <button type="button" onclick="openUploadModal()"
+                class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs transition">
+            <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i> Upload Course Material
+        </button>
+    </div>
+
+    {% if uploaded %}
+    <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+        Course material saved successfully and shared across all sections of the selected grade level.
+    </div>
+    {% endif %}
+    {% if deleted %}
+    <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+        Course material deleted.
+    </div>
+    {% endif %}
+    {% if error %}
+    <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold">
+        {{ error }}
+    </div>
+    {% endif %}
+
+    <!-- Subject -> Unit -> Materials -->
+    {% if grouped_books %}
+    <div class="space-y-4">
+        {% for grp in grouped_books %}
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h2 class="text-base font-black text-slate-800">{{ grp.subject }}</h2>
+                <span class="text-xs font-bold text-slate-500">{{ grp.total_books }} item(s)</span>
+            </div>
+            {% for u in grp.units %}
+            <div class="space-y-2">
+                <h3 class="text-xs font-extrabold uppercase text-indigo-700">{{ u.unit }}</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {% for b in u.books %}
+                    {% set is_yt = (b.youtube_video_id or b.youtube_url) %}
+                    {% set mcat = (b.media_category or "book")|lower %}
+                    <div class="rounded-xl border border-slate-200 p-4 flex flex-col justify-between bg-slate-50/40 space-y-3 hover:border-indigo-300 transition">
+                        <div class="space-y-1.5 cursor-pointer" onclick="openMaterialInPortal('{{ b.id }}')">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">{{ b.grade_level }} &bull; {{ b.section or 'Section 1' }}</span>
+                                {% if is_yt %}
+                                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-red-100 text-red-800">YouTube {{ b.media_category }}</span>
+                                {% else %}
+                                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-200 text-slate-700">{{ b.media_category }}</span>
+                                {% endif %}
+                            </div>
+                            <h4 class="text-sm font-bold text-slate-800 hover:text-indigo-700">{{ b.title }}</h4>
+                            <p class="text-[11px] text-slate-500">{{ b.description or "No description provided." }}</p>
+                        </div>
+
+                        <div class="flex items-center justify-between pt-2 border-t border-slate-200/70 gap-2">
+                            <button type="button" onclick="openMaterialInPortal('{{ b.id }}')"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+                                {% if mcat == "audio" %}
+                                <i class="fa-solid fa-headphones"></i><span>Play Audio</span>
+                                {% elif mcat == "video" or is_yt %}
+                                <i class="fa-solid fa-play"></i><span>Play Video</span>
+                                {% else %}
+                                <i class="fa-solid fa-book-open"></i><span>Open in Viewer</span>
+                                {% endif %}
+                            </button>
+
+                            <form method="post" action="/teacher/library/{{ b.id }}/delete" onsubmit="return confirm('Delete this item?');">
+                                <button type="submit" class="text-xs font-bold text-rose-600 hover:underline">Delete</button>
+                            </form>
+                        </div>
+                    </div>
+
+<script>
+window.PORTAL_ITEMS_MAP = window.PORTAL_ITEMS_MAP || {};
+function registerPortalItem(item) {
+    if (item && item.id !== undefined && item.id !== null) {
+        window.PORTAL_ITEMS_MAP[String(item.id)] = item;
+    }
+}
+</script>
+                    <script>
+                    (function () {
+                        const rawTitle = {{ (b.title or "")|tojson }};
+                        const rawSubj = {{ (b.subject or "")|tojson }};
+                        const rawGrade = {{ (b.grade_level or "")|tojson }};
+                        const rawUnit = {{ (b.unit or "Unit 1")|tojson }};
+                        const rawCat = {{ (b.media_category or "book")|tojson }};
+                        const rawDesc = {{ (b.description or "")|tojson }};
+                        const rawFname = {{ (b.original_filename or "")|tojson }};
+                        const rawYtUrl = {{ (b.youtube_url or "")|tojson }};
+                        const rawYtId = {{ (b.youtube_video_id or "")|tojson }};
+                        const extMatch = (rawFname || "").match(/(\.[A-Za-z0-9]+)$/);
+                        const fileExt = extMatch ? extMatch[1].toLowerCase() : "";
+                        const isYt = Boolean(rawYtId || rawYtUrl);
+                        let ytId = rawYtId;
+                        if (!ytId && rawYtUrl) {
+                            const m = rawYtUrl.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);
+                            if (m) ytId = m[1];
+                        }
+                        registerPortalItem({
+                            id: {{ b.id|tojson }},
+                            title: rawTitle,
+                            subject: rawSubj,
+                            grade_level: rawGrade,
+                            unit: rawUnit,
+                            media_category: rawCat,
+                            category_label: isYt ? ("YouTube " + rawCat) : rawCat,
+                            description: rawDesc,
+                            original_filename: rawFname || rawTitle,
+                            file_ext: fileExt,
+                            is_external_stream: isYt,
+                            embed_url: ytId ? `https://www.youtube-nocookie.com/embed/${ytId}?rel=0&modestbranding=1&iv_load_policy=3` : "",
+                            stream_url: isYt ? "" : `/teacher/library/{{ b.id }}/stream`,
+                            download_url: isYt ? "" : `/teacher/library/{{ b.id }}/download`
+                        });
+                    })();
+                    </script>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="py-14 text-center bg-white rounded-2xl border border-dashed border-slate-300">
+        <p class="text-sm font-bold text-slate-600">No course materials uploaded yet.</p>
+    </div>
+    {% endif %}
+
+</div>
+
+<!-- Upload Course Material Modal (Section 1-10 dropdown removed -> grade-wide across all sections) -->
+<div id="uploadMaterialModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xl p-6 space-y-4 my-auto">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div class="flex items-center space-x-2.5">
+                <span class="p-2 rounded-xl bg-indigo-100 text-indigo-700">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                </span>
+                <h2 class="text-lg font-black text-slate-800">Upload Course Material</h2>
+            </div>
+            <button type="button" onclick="closeUploadModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
+        </div>
+
+        <form id="teacherLibraryUploadForm" method="post" action="/teacher/library/upload" enctype="multipart/form-data" class="space-y-4">
+            <div>
+                <label class="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">Material / Book / Audio / Video Title</label>
+                <input type="text" name="title" required placeholder="e.g. Grade 11 Biology Textbook, Audio Lesson, or Video"
+                       class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div>
+                    <label class="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">Grade Level</label>
+                    <select name="grade_level" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                        {% for g in (teacher_grades or grades or ["Grade 9", "Grade 10", "Grade 11", "Grade 12"]) %}
+                        <option value="{{ g }}">{{ g }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">Section</label>
+                    <select name="section" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                        {% for sec in (sections or ["Section 1", "Section 2", "Section 3", "Section 4", "Section 5", "Section 6", "Section 7", "Section 8", "Section 9", "Section 10"]) %}
+                        <option value="{{ sec }}">{{ sec }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">Subject</label>
+                    <select name="subject" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                        {% for s in (teacher_subjects or allowed_subjects or ["General"]) %}
+                        <option value="{{ s }}">{{ s }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">Unit</label>
+                    <select name="unit" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                        {% for u in units %}
+                        <option value="{{ u }}">{{ u }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <p class="text-[11px] text-indigo-700 bg-indigo-50/80 border border-indigo-100 rounded-xl px-3 py-2 font-semibold">
+                <i class="fa-solid fa-users mr-1"></i> Available to students in the selected Grade Level and Section.
+            </p>
+
+            <div>
+                <label class="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">Brief Description (Optional)</label>
+                <textarea name="description" rows="2" placeholder="e.g. Unit notes, lecture recording, or practice review..."
+                          class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            </div>
+
+            <div class="space-y-2.5">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <label class="block text-[11px] font-extrabold uppercase text-slate-600">
+                        Select Course File (Books, Audio .mp3/.wav, Video .mp4/.webm, Images)
+                    </label>
+                    <label class="inline-flex items-center space-x-1.5 text-xs font-bold text-red-700 cursor-pointer select-none">
+                        <input type="checkbox" id="useYoutubeCheckbox" name="use_youtube" value="true"
+                               onchange="toggleYoutubeInput()" class="rounded border-slate-300 text-red-600 focus:ring-red-500">
+                        <span>YouTube Link (Audio / Video)</span>
+                    </label>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+                    <div id="fileInputContainer">
+                        <input id="libraryFileInput" type="file" name="file"
+                               accept=".pdf,.epub,.docx,.doc,.pptx,.ppt,.xlsx,.csv,.txt,.mp3,.wav,.m4a,.aac,.mp4,.webm,.mov,.ogg,.png,.jpg,.jpeg,.webp,.gif,.svg"
+                               class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 border border-slate-300 rounded-xl p-1.5">
+                    </div>
+
+                    <div id="youtubeInputContainer" class="hidden space-y-1.5">
+                        <select id="youtubeMediaCategory" name="media_category"
+                                class="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+                            <option value="video">YouTube Video</option>
+                            <option value="audio">YouTube Audio</option>
+                        </select>
+                        <input id="youtubeUrlInput" type="url" name="youtube_url"
+                               placeholder="Paste YouTube link (e.g. https://youtu.be/...)"
+                               class="w-full px-3 py-2 rounded-xl border border-red-300 text-xs focus:outline-none focus:ring-2 focus:ring-red-500">
+                    </div>
+                </div>
+
+                <p class="text-[11px] text-slate-400">
+                    Accepts Books/Docs (PDF, EPUB, DOCX, PPTX, XLSX, TXT), Audio (.mp3, .wav, .m4a, .aac), Video (.mp4, .webm, .mov, .ogg), Images (.png, .jpg, .webp), or check <strong>YouTube Link (Audio / Video)</strong> to paste a YouTube URL.
+                </p>
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+                <button type="button" onclick="closeUploadModal()"
+                        class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs">
+                    <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i> Upload Material
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Built-In Portal Media & Document Viewer Layer -->
+<div id="portalMediaViewerModal"
+     class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-2 sm:p-5 overflow-y-auto"
+     role="dialog" aria-modal="true" aria-labelledby="portalViewerTitle">
+    <div id="portalViewerShell"
+         class="w-full max-w-5xl rounded-2xl bg-slate-900 text-slate-100 border border-slate-700/80 shadow-2xl overflow-hidden flex flex-col max-h-[94vh] my-auto transition-all duration-200">
+
+        <!-- Top Viewer Header Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 bg-slate-900/95 border-b border-slate-800">
+            <div class="flex items-center gap-3 min-w-0">
+                <span id="portalViewerBadge"
+                      class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 shrink-0">
+                    MATERIAL
+                </span>
+                <div class="min-w-0">
+                    <h3 id="portalViewerTitle" class="text-sm sm:text-base font-extrabold text-white truncate">Loading material...</h3>
+                    <p id="portalViewerMeta" class="text-[11px] text-slate-400 truncate"></p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+                <a id="portalViewerDownloadBtn" href="#" download
+                   class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition">
+                    <i class="fa-solid fa-download text-indigo-400"></i>
+                    <span>Download</span>
+                </a>
+                <button type="button" onclick="togglePortalViewerFullscreen()" title="Fullscreen"
+                        class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition">
+                    <i class="fa-solid fa-expand"></i>
+                </button>
+                <button type="button" onclick="closePortalViewer()" title="Close Viewer (Esc)"
+                        class="px-3 py-1.5 rounded-xl bg-rose-600/90 hover:bg-rose-600 text-white text-xs font-extrabold transition flex items-center gap-1">
+                    <span>&times;</span>
+                    <span class="hidden sm:inline">Close</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Viewer Body Stages -->
+        <div id="portalViewerBody" class="relative flex-1 min-h-[340px] bg-slate-950 overflow-auto flex flex-col">
+
+            <!-- 1. MODERN CUSTOM VIDEO PLAYER LAYER -->
+            <div id="stageVideoPlayer" class="hidden relative w-full h-full min-h-[360px] sm:min-h-[460px] bg-black flex items-center justify-center select-none group">
+                <video id="portalVideoEl" playsinline preload="metadata"
+                       class="w-full max-h-[72vh] object-contain bg-black cursor-pointer"
+                       onclick="togglePlayPause('video')"></video>
+
+                <!-- Center Play Button Overlay when Paused -->
+                <button id="videoCenterPlayBtn" type="button" onclick="togglePlayPause('video')"
+                        class="absolute inset-0 m-auto w-16 h-16 rounded-full bg-indigo-600/90 hover:bg-indigo-500 text-white flex items-center justify-center shadow-2xl transition transform hover:scale-105">
+                    <i id="videoCenterPlayIcon" class="fa-solid fa-play text-xl ml-0.5"></i>
+                </button>
+
+                <!-- Modern Floating Bottom Control Layer -->
+                <div id="videoModernLayer"
+                     class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/75 to-transparent pt-8 pb-3 px-3 sm:px-5 space-y-2.5 transition-opacity duration-200">
+                    <!-- Scrub Bar -->
+                    <div class="relative flex items-center">
+                        <div class="w-full h-2 rounded-full bg-slate-700/90 overflow-hidden relative cursor-pointer"
+                             onclick="seekMediaByClick(event, 'video', this)">
+                            <div id="videoBufferBar" class="absolute inset-y-0 left-0 bg-slate-500/50 w-0 transition-all duration-150"></div>
+                            <div id="videoProgressBar" class="relative h-full bg-indigo-500 w-0 transition-all duration-75"></div>
+                        </div>
+                    </div>
+
+                    <!-- Controls Row -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-200">
+                        <div class="flex items-center gap-2 sm:gap-3">
+                            <button type="button" onclick="togglePlayPause('video')"
+                                    class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition">
+                                <i id="videoPlayBtnIcon" class="fa-solid fa-play"></i>
+                            </button>
+                            <button type="button" onclick="skipMedia('video', -10)" title="Rewind 10s"
+                                    class="px-2 py-1 rounded-lg hover:bg-white/10 text-[11px] font-bold text-slate-300 transition">
+                                -10s
+                            </button>
+                            <button type="button" onclick="skipMedia('video', 10)" title="Forward 10s"
+                                    class="px-2 py-1 rounded-lg hover:bg-white/10 text-[11px] font-bold text-slate-300 transition">
+                                +10s
+                            </button>
+                            <span class="font-mono text-[11px] text-slate-300 tabular-nums">
+                                <span id="videoCurrentTime">00:00</span> / <span id="videoDurationTime">00:00</span>
+                            </span>
+                        </div>
+
+                        <div class="flex items-center gap-2 sm:gap-3">
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="toggleMuteMedia('video')"
+                                        class="w-7 h-7 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-200">
+                                    <i id="videoVolIcon" class="fa-solid fa-volume-high"></i>
+                                </button>
+                                <input id="videoVolumeSlider" type="range" min="0" max="1" step="0.05" value="1"
+                                       oninput="setMediaVolume('video', this.value)"
+                                       class="w-16 sm:w-20 accent-indigo-500 cursor-pointer">
+                            </div>
+
+                            <select id="videoSpeedSelect" onchange="setMediaSpeed('video', this.value)"
+                                    class="bg-slate-800/90 border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-200 focus:outline-none">
+                                <option value="0.5">0.5x</option>
+                                <option value="0.75">0.75x</option>
+                                <option value="1" selected>1x</option>
+                                <option value="1.25">1.25x</option>
+                                <option value="1.5">1.5x</option>
+                                <option value="2">2x</option>
+                            </select>
+
+                            <button id="videoLoopBtn" type="button" onclick="toggleLoopMedia('video')" title="Loop Video"
+                                    class="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/15 text-[11px] font-bold text-slate-300 border border-transparent transition">
+                                Loop
+                            </button>
+
+                            <button type="button" onclick="togglePiPVideo()" title="Picture-in-Picture"
+                                    class="hidden sm:inline-flex px-2 py-1 rounded-lg bg-white/5 hover:bg-white/15 text-[11px] font-bold text-slate-300 transition">
+                                PiP
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. MODERN CUSTOM AUDIO PLAYER LAYER -->
+            <div id="stageAudioPlayer" class="hidden w-full flex-1 items-center justify-center p-5 sm:p-10 bg-gradient-to-br from-slate-950 via-indigo-950/35 to-slate-900">
+                <audio id="portalAudioEl" preload="metadata"></audio>
+                <div class="w-full max-w-2xl rounded-2xl bg-slate-900/90 border border-slate-700/70 p-6 sm:p-8 shadow-2xl space-y-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="flex items-center gap-4">
+                            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-lg shrink-0">
+                                <i class="fa-solid fa-headphones text-2xl"></i>
+                            </div>
+                            <div>
+                                <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-400">Portal Audio Studio Layer</div>
+                                <h4 id="audioTrackTitle" class="text-base sm:text-lg font-extrabold text-white">Audio Lesson</h4>
+                                <p id="audioTrackSub" class="text-xs text-slate-400"></p>
+                            </div>
+                        </div>
+
+                        <div id="audioEqBars" class="flex items-end gap-1 h-8 px-2" aria-hidden="true">
+                            <span class="eq-bar w-1.5 h-2 rounded-full bg-indigo-400 transition-all"></span>
+                            <span class="eq-bar w-1.5 h-4 rounded-full bg-indigo-400 transition-all"></span>
+                            <span class="eq-bar w-1.5 h-6 rounded-full bg-purple-400 transition-all"></span>
+                            <span class="eq-bar w-1.5 h-3 rounded-full bg-indigo-400 transition-all"></span>
+                            <span class="eq-bar w-1.5 h-5 rounded-full bg-purple-400 transition-all"></span>
+                            <span class="eq-bar w-1.5 h-2 rounded-full bg-indigo-400 transition-all"></span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden cursor-pointer"
+                             onclick="seekMediaByClick(event, 'audio', this)">
+                            <div id="audioProgressBar" class="h-full bg-gradient-to-r from-indigo-500 to-purple-500 w-0 transition-all duration-75"></div>
+                        </div>
+                        <div class="flex justify-between font-mono text-[11px] text-slate-400 tabular-nums">
+                            <span id="audioCurrentTime">00:00</span>
+                            <span id="audioDurationTime">00:00</span>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                        <div class="flex items-center gap-2.5">
+                            <button type="button" onclick="skipMedia('audio', -10)"
+                                    class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition">
+                                -10s
+                            </button>
+                            <button type="button" onclick="togglePlayPause('audio')"
+                                    class="w-12 h-12 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center shadow-lg transition transform hover:scale-105">
+                                <i id="audioPlayBtnIcon" class="fa-solid fa-play text-base ml-0.5"></i>
+                            </button>
+                            <button type="button" onclick="skipMedia('audio', 10)"
+                                    class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition">
+                                +10s
+                            </button>
+                        </div>
+
+                        <div class="flex items-center gap-2.5">
+                            <div class="flex items-center gap-1.5 bg-slate-800/80 px-2.5 py-1.5 rounded-xl border border-slate-700/70">
+                                <button type="button" onclick="toggleMuteMedia('audio')" class="text-slate-200">
+                                    <i id="audioVolIcon" class="fa-solid fa-volume-high text-xs"></i>
+                                </button>
+                                <input id="audioVolumeSlider" type="range" min="0" max="1" step="0.05" value="1"
+                                       oninput="setMediaVolume('audio', this.value)"
+                                       class="w-16 accent-indigo-500 cursor-pointer">
+                            </div>
+
+                            <select id="audioSpeedSelect" onchange="setMediaSpeed('audio', this.value)"
+                                    class="bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-200">
+                                <option value="0.75">0.75x</option>
+                                <option value="1" selected>1x</option>
+                                <option value="1.25">1.25x</option>
+                                <option value="1.5">1.5x</option>
+                                <option value="2">2x</option>
+                            </select>
+
+                            <button id="audioLoopBtn" type="button" onclick="toggleLoopMedia('audio')"
+                                    class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 border border-slate-700 transition">
+                                Loop
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. MODERN BOOK & DOCUMENT VIEWER LAYER -->
+            <div id="stageBookViewer" class="hidden w-full flex-1 flex-col bg-slate-900 min-h-[460px]">
+                <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-800/90 border-b border-slate-700 text-xs">
+                    <div class="flex items-center gap-2">
+                        <span class="font-extrabold uppercase text-[10px] tracking-wider px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300">
+                            Book &amp; Document Layer
+                        </span>
+                        <span id="bookDocFilename" class="text-slate-300 font-medium truncate max-w-[220px] sm:max-w-md"></span>
+                    </div>
+
+                    <div id="bookTextControls" class="hidden items-center gap-1.5">
+                        <input id="bookSearchInput" type="text" placeholder="Filter lines..." oninput="filterBookTextLines(this.value)"
+                               class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 w-32 sm:w-44">
+                        <button type="button" onclick="adjustBookFontSize(-2)"
+                                class="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 font-extrabold text-white">A-</button>
+                        <button type="button" onclick="adjustBookFontSize(2)"
+                                class="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 font-extrabold text-white">A+</button>
+                        <button type="button" onclick="toggleBookPaperTheme()"
+                                class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 font-bold text-slate-200">
+                            Paper / Dark
+                        </button>
+                    </div>
+                </div>
+
+                <!-- PDF Frame Container -->
+                <div id="bookPdfFrameWrap" class="hidden flex-1 w-full h-[68vh] bg-slate-950">
+                    <iframe id="bookPdfIframe" src="" class="w-full h-full border-0 bg-white" title="Book / PDF Viewer"></iframe>
+                </div>
+
+                <!-- Text / CSV / Code / Markdown Reader -->
+                <div id="bookTextReaderWrap" class="hidden flex-1 w-full h-[68vh] overflow-auto p-5 sm:p-8 bg-slate-950">
+                    <pre id="bookTextContent"
+                         class="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-slate-200 max-w-4xl mx-auto rounded-xl p-5 bg-slate-900 border border-slate-800"></pre>
+                </div>
+
+                <!-- Office / EPUB Document Card -->
+                <div id="bookOfficeCardWrap" class="hidden flex-1 w-full items-center justify-center p-6 sm:p-10 bg-slate-950">
+                    <div class="max-w-lg w-full rounded-2xl bg-slate-900 border border-slate-700/80 p-6 text-center space-y-4 shadow-xl">
+                        <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center text-2xl">
+                            <i class="fa-solid fa-file-lines"></i>
+                        </div>
+                        <div class="space-y-1">
+                            <h4 id="officeDocTitle" class="text-base font-extrabold text-white">Course Document</h4>
+                            <p id="officeDocSubtitle" class="text-xs text-slate-400"></p>
+                        </div>
+                        <p class="text-xs text-slate-300 leading-relaxed">
+                            This document format is stored securely inside the portal library. Use the button below to save/open a copy with your document reader.
+                        </p>
+                        <div class="flex items-center justify-center gap-3 pt-2">
+                            <a id="officeDocDownloadLink" href="#" download
+                               class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold transition">
+                                <i class="fa-solid fa-download mr-1.5"></i> Open / Download Document
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. MODERN IMAGE VIEWER LAYER -->
+            <div id="stageImageViewer" class="hidden w-full flex-1 flex-col bg-slate-950 min-h-[420px]">
+                <div class="flex items-center justify-center gap-2 px-4 py-2 bg-slate-900/90 border-b border-slate-800 text-xs">
+                    <button type="button" onclick="zoomImageViewer(-0.25)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 font-bold">-</button>
+                    <span id="imageZoomLabel" class="font-mono text-slate-300 px-2">100%</span>
+                    <button type="button" onclick="zoomImageViewer(0.25)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 font-bold">+</button>
+                    <button type="button" onclick="resetImageViewer()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 font-bold">Reset</button>
+                    <button type="button" onclick="rotateImageViewer()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 font-bold">Rotate 90&deg;</button>
+                </div>
+                <div class="flex-1 flex items-center justify-center p-4 overflow-auto min-h-[360px]">
+                    <img id="portalImageEl" src="" alt=""
+                         class="max-h-[66vh] max-w-full object-contain rounded-lg transition-transform duration-150 select-none">
+                </div>
+            </div>
+
+            <!-- 5. MODERN YOUTUBE PORTAL PLAYER LAYER -->
+            <div id="stageYoutubePlayer" class="hidden w-full flex-1 flex-col bg-black min-h-[420px]">
+                <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-slate-900/95 border-b border-slate-800 text-xs">
+                    <span class="text-[11px] font-bold text-red-400 flex items-center gap-1.5">
+                        <i class="fa-brands fa-youtube text-sm"></i>
+                        <span>Portal YouTube Media Layer</span>
+                    </span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="toggleYoutubeTheaterHeight()"
+                                class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">
+                            Expand / Compact
+                        </button>
+                    </div>
+                </div>
+                <div id="youtubeFrameContainer" class="w-full h-[66vh] bg-black">
+                    <iframe id="portalYoutubeIframe" src=""
+                            class="w-full h-full border-0"
+                            title="Portal YouTube Player"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+                            allowfullscreen></iframe>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<style>
+#audioEqBars.playing .eq-bar {
+    animation: portalEqBounce 0.75s ease-in-out infinite alternate;
+}
+#audioEqBars.playing .eq-bar:nth-child(2) { animation-delay: 0.12s; }
+#audioEqBars.playing .eq-bar:nth-child(3) { animation-delay: 0.24s; }
+#audioEqBars.playing .eq-bar:nth-child(4) { animation-delay: 0.18s; }
+#audioEqBars.playing .eq-bar:nth-child(5) { animation-delay: 0.30s; }
+#audioEqBars.playing .eq-bar:nth-child(6) { animation-delay: 0.08s; }
+@keyframes portalEqBounce {
+    0% { height: 6px; }
+    100% { height: 28px; }
+}
+</style>
+
+<script>
+const PORTAL_ITEMS_MAP = {};
+let _rawBookTextFull = "";
+let _bookFontPx = 14;
+let _bookLightPaper = false;
+let _imgScale = 1;
+let _imgDeg = 0;
+let _ytExpanded = false;
+
+function registerPortalItem(item) {
+    if (item && item.id !== undefined) {
+        PORTAL_ITEMS_MAP[String(item.id)] = item;
+    }
+}
+
+function formatSec(sec) {
+    if (!isFinite(sec) || sec < 0) return "00:00";
+    const s = Math.floor(sec);
+    const hrs = Math.floor(s / 3600);
+    const mins = Math.floor((s % 3600) / 60);
+    const rem = s % 60;
+    if (hrs > 0) {
+        return `${hrs}:${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+    }
+    return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+}
+
+function hideAllViewerStages() {
+    const stages = [
+        "stageVideoPlayer",
+        "stageAudioPlayer",
+        "stageBookViewer",
+        "stageImageViewer",
+        "stageYoutubePlayer",
+    ];
+    stages.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.classList.add("hidden");
+            el.classList.remove("flex");
+        }
+    });
+    ["bookPdfFrameWrap", "bookTextReaderWrap", "bookOfficeCardWrap", "bookTextControls"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.classList.add("hidden");
+            el.classList.remove("flex");
+        }
+    });
+
+    const vEl = document.getElementById("portalVideoEl");
+    if (vEl) {
+        vEl.pause();
+        vEl.removeAttribute("src");
+        vEl.load();
+    }
+    const aEl = document.getElementById("portalAudioEl");
+    if (aEl) {
+        aEl.pause();
+        aEl.removeAttribute("src");
+        aEl.load();
+    }
+    const ytEl = document.getElementById("portalYoutubeIframe");
+    if (ytEl) {
+        ytEl.src = "";
+    }
+    const pdfEl = document.getElementById("bookPdfIframe");
+    if (pdfEl) {
+        pdfEl.src = "";
+    }
+    const eq = document.getElementById("audioEqBars");
+    if (eq) eq.classList.remove("playing");
+}
+
+function openMaterialInPortal(itemOrId) {
+    const _map = window.PORTAL_ITEMS_MAP || (typeof PORTAL_ITEMS_MAP !== 'undefined' ? PORTAL_ITEMS_MAP : {});
+    const item = typeof itemOrId === "object" ? itemOrId : _map[String(itemOrId)];
+    if (!item) return;
+
+    hideAllViewerStages();
+
+    const modal = document.getElementById("portalMediaViewerModal");
+    document.getElementById("portalViewerTitle").textContent = item.title || "Course Material";
+    document.getElementById("portalViewerBadge").textContent = (item.category_label || item.media_category || "MATERIAL").toUpperCase();
+
+    const metaParts = [item.subject, item.grade_level, item.unit].filter(Boolean);
+    if (item.teacher_name) metaParts.push(`By ${item.teacher_name}`);
+    document.getElementById("portalViewerMeta").textContent = metaParts.join(" • ");
+
+    const dlBtn = document.getElementById("portalViewerDownloadBtn");
+    if (item.download_url && !item.is_external_stream) {
+        dlBtn.href = item.download_url;
+        dlBtn.classList.remove("hidden");
+        dlBtn.classList.add("inline-flex");
+    } else {
+        dlBtn.classList.add("hidden");
+        dlBtn.classList.remove("inline-flex");
+    }
+
+    const ext = (item.file_ext || "").toLowerCase();
+    const cat = (item.media_category || "book").toLowerCase();
+    const streamUrl = item.stream_url || `/library/file/${item.id}?inline=1`;
+
+    if (item.is_external_stream && item.embed_url) {
+        const ytStage = document.getElementById("stageYoutubePlayer");
+        ytStage.classList.remove("hidden");
+        ytStage.classList.add("flex");
+        document.getElementById("portalYoutubeIframe").src = item.embed_url;
+    } else if (cat === "video" || [".mp4", ".webm", ".mov", ".ogg"].includes(ext)) {
+        const vStage = document.getElementById("stageVideoPlayer");
+        vStage.classList.remove("hidden");
+        vStage.classList.add("flex");
+        const vEl = document.getElementById("portalVideoEl");
+        vEl.src = streamUrl;
+        vEl.playbackRate = parseFloat(document.getElementById("videoSpeedSelect").value || "1");
+        vEl.play().catch(() => {});
+    } else if (cat === "audio" || [".mp3", ".wav", ".m4a", ".aac"].includes(ext)) {
+        const aStage = document.getElementById("stageAudioPlayer");
+        aStage.classList.remove("hidden");
+        aStage.classList.add("flex");
+        document.getElementById("audioTrackTitle").textContent = item.title || "Audio Lesson";
+        document.getElementById("audioTrackSub").textContent = `${item.subject || ""} • ${item.grade_level || ""} • ${item.unit || ""}`;
+        const aEl = document.getElementById("portalAudioEl");
+        aEl.src = streamUrl;
+        aEl.playbackRate = parseFloat(document.getElementById("audioSpeedSelect").value || "1");
+        aEl.play().catch(() => {});
+    } else if (cat === "image" || [".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"].includes(ext)) {
+        const iStage = document.getElementById("stageImageViewer");
+        iStage.classList.remove("hidden");
+        iStage.classList.add("flex");
+        resetImageViewer();
+        const imgEl = document.getElementById("portalImageEl");
+        imgEl.alt = item.title || "Image Material";
+        imgEl.src = streamUrl;
+    } else {
+        const bStage = document.getElementById("stageBookViewer");
+        bStage.classList.remove("hidden");
+        bStage.classList.add("flex");
+        document.getElementById("bookDocFilename").textContent = item.original_filename || item.title || "Document";
+
+        if (ext === ".pdf") {
+            const pdfWrap = document.getElementById("bookPdfFrameWrap");
+            pdfWrap.classList.remove("hidden");
+            document.getElementById("bookPdfIframe").src = streamUrl;
+        } else if ([".txt", ".csv", ".md", ".json", ".log"].includes(ext)) {
+            const txtWrap = document.getElementById("bookTextReaderWrap");
+            const txtCtrls = document.getElementById("bookTextControls");
+            txtWrap.classList.remove("hidden");
+            txtCtrls.classList.remove("hidden");
+            txtCtrls.classList.add("flex");
+            const searchInp = document.getElementById("bookSearchInput");
+            if (searchInp) searchInp.value = "";
+            const preEl = document.getElementById("bookTextContent");
+            preEl.textContent = "Loading document content...";
+            fetch(streamUrl)
+                .then(r => r.text())
+                .then(txt => {
+                    _rawBookTextFull = txt;
+                    preEl.textContent = txt;
+                })
+                .catch(() => {
+                    preEl.textContent = "Unable to preview text inline. Please use Download.";
+                });
+        } else {
+            const offWrap = document.getElementById("bookOfficeCardWrap");
+            offWrap.classList.remove("hidden");
+            offWrap.classList.add("flex");
+            document.getElementById("officeDocTitle").textContent = item.title || "Course Document";
+            document.getElementById("officeDocSubtitle").textContent = `${item.original_filename || "Document"} (${ext.toUpperCase() || "FILE"})`;
+            document.getElementById("officeDocDownloadLink").href = item.download_url || streamUrl;
+        }
+    }
+
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+}
+
+function closePortalViewer() {
+    hideAllViewerStages();
+    const modal = document.getElementById("portalMediaViewerModal");
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+    if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+    }
+}
+
+function togglePortalViewerFullscreen() {
+    const shell = document.getElementById("portalViewerShell");
+    if (!document.fullscreenElement && shell && shell.requestFullscreen) {
+        shell.requestFullscreen().catch(() => {});
+    } else if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+    }
+}
+
+function getMediaEl(kind) {
+    return kind === "audio" ? document.getElementById("portalAudioEl") : document.getElementById("portalVideoEl");
+}
+
+function togglePlayPause(kind) {
+    const el = getMediaEl(kind);
+    if (!el) return;
+    if (el.paused) {
+        el.play().catch(() => {});
+    } else {
+        el.pause();
+    }
+}
+
+function skipMedia(kind, deltaSec) {
+    const el = getMediaEl(kind);
+    if (!el || !isFinite(el.duration)) return;
+    el.currentTime = Math.max(0, Math.min(el.duration, el.currentTime + deltaSec));
+}
+
+function seekMediaByClick(event, kind, barEl) {
+    const el = getMediaEl(kind);
+    if (!el || !isFinite(el.duration) || el.duration <= 0) return;
+    const rect = barEl.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    el.currentTime = ratio * el.duration;
+}
+
+function toggleMuteMedia(kind) {
+    const el = getMediaEl(kind);
+    if (!el) return;
+    el.muted = !el.muted;
+    syncMediaIcons(kind);
+}
+
+function setMediaVolume(kind, val) {
+    const el = getMediaEl(kind);
+    if (!el) return;
+    el.volume = parseFloat(val);
+    el.muted = el.volume === 0;
+    syncMediaIcons(kind);
+}
+
+function setMediaSpeed(kind, speedVal) {
+    const el = getMediaEl(kind);
+    if (!el) return;
+    el.playbackRate = parseFloat(speedVal) || 1;
+}
+
+function toggleLoopMedia(kind) {
+    const el = getMediaEl(kind);
+    if (!el) return;
+    el.loop = !el.loop;
+    const btn = document.getElementById(kind === "audio" ? "audioLoopBtn" : "videoLoopBtn");
+    if (btn) {
+        btn.classList.toggle("bg-indigo-600", el.loop);
+        btn.classList.toggle("text-white", el.loop);
+    }
+}
+
+function togglePiPVideo() {
+    const vEl = document.getElementById("portalVideoEl");
+    if (!vEl) return;
+    if (document.pictureInPictureElement) {
+        document.exitPictureInPicture().catch(() => {});
+    } else if (vEl.requestPictureInPicture) {
+        vEl.requestPictureInPicture().catch(() => {});
+    }
+}
+
+function syncMediaIcons(kind) {
+    const el = getMediaEl(kind);
+    if (!el) return;
+    const isPlaying = !el.paused && !el.ended;
+    if (kind === "video") {
+        const pIcon = document.getElementById("videoPlayBtnIcon");
+        const cIcon = document.getElementById("videoCenterPlayIcon");
+        const cBtn = document.getElementById("videoCenterPlayBtn");
+        if (pIcon) pIcon.className = isPlaying ? "fa-solid fa-pause" : "fa-solid fa-play";
+        if (cIcon) cIcon.className = isPlaying ? "fa-solid fa-pause text-xl" : "fa-solid fa-play text-xl ml-0.5";
+        if (cBtn) cBtn.classList.toggle("opacity-0", isPlaying);
+        const vIcon = document.getElementById("videoVolIcon");
+        if (vIcon) {
+            vIcon.className = (el.muted || el.volume === 0) ? "fa-solid fa-volume-xmark" : "fa-solid fa-volume-high";
+        }
+    } else {
+        const aIcon = document.getElementById("audioPlayBtnIcon");
+        if (aIcon) aIcon.className = isPlaying ? "fa-solid fa-pause text-base" : "fa-solid fa-play text-base ml-0.5";
+        const eq = document.getElementById("audioEqBars");
+        if (eq) eq.classList.toggle("playing", isPlaying);
+        const aVolIcon = document.getElementById("audioVolIcon");
+        if (aVolIcon) {
+            aVolIcon.className = (el.muted || el.volume === 0) ? "fa-solid fa-volume-xmark text-xs" : "fa-solid fa-volume-high text-xs";
+        }
+    }
+}
+
+(function bindMediaListeners() {
+    const vEl = document.getElementById("portalVideoEl");
+    if (vEl) {
+        ["play", "pause", "ended", "volumechange"].forEach(ev => {
+            vEl.addEventListener(ev, () => syncMediaIcons("video"));
+        });
+        vEl.addEventListener("timeupdate", () => {
+            const pct = vEl.duration ? (vEl.currentTime / vEl.duration) * 100 : 0;
+            const bar = document.getElementById("videoProgressBar");
+            if (bar) bar.style.width = `${pct}%`;
+            const cur = document.getElementById("videoCurrentTime");
+            const dur = document.getElementById("videoDurationTime");
+            if (cur) cur.textContent = formatSec(vEl.currentTime);
+            if (dur) dur.textContent = formatSec(vEl.duration);
+        });
+        vEl.addEventListener("progress", () => {
+            if (vEl.duration && vEl.buffered.length > 0) {
+                const bPct = (vEl.buffered.end(vEl.buffered.length - 1) / vEl.duration) * 100;
+                const bBar = document.getElementById("videoBufferBar");
+                if (bBar) bBar.style.width = `${Math.min(100, bPct)}%`;
+            }
+        });
+    }
+
+    const aEl = document.getElementById("portalAudioEl");
+    if (aEl) {
+        ["play", "pause", "ended", "volumechange"].forEach(ev => {
+            aEl.addEventListener(ev, () => syncMediaIcons("audio"));
+        });
+        aEl.addEventListener("timeupdate", () => {
+            const pct = aEl.duration ? (aEl.currentTime / aEl.duration) * 100 : 0;
+            const bar = document.getElementById("audioProgressBar");
+            if (bar) bar.style.width = `${pct}%`;
+            const cur = document.getElementById("audioCurrentTime");
+            const dur = document.getElementById("audioDurationTime");
+            if (cur) cur.textContent = formatSec(aEl.currentTime);
+            if (dur) dur.textContent = formatSec(aEl.duration);
+        });
+    }
+
+    document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+            const modal = document.getElementById("portalMediaViewerModal");
+            if (modal && !modal.classList.contains("hidden")) {
+                closePortalViewer();
+            }
+        }
+    });
+})();
+
+function filterBookTextLines(query) {
+    const pre = document.getElementById("bookTextContent");
+    if (!pre) return;
+    const q = (query || "").trim().toLowerCase();
+    if (!q) {
+        pre.textContent = _rawBookTextFull;
+        return;
+    }
+    const filtered = _rawBookTextFull.split(/\r?\n/).filter(line => line.toLowerCase().includes(q));
+    pre.textContent = filtered.length ? filtered.join("\n") : "No matching lines found.";
+}
+
+function adjustBookFontSize(delta) {
+    _bookFontPx = Math.max(11, Math.min(26, _bookFontPx + delta));
+    const pre = document.getElementById("bookTextContent");
+    if (pre) pre.style.fontSize = `${_bookFontPx}px`;
+}
+
+function toggleBookPaperTheme() {
+    _bookLightPaper = !_bookLightPaper;
+    const pre = document.getElementById("bookTextContent");
+    if (!pre) return;
+    if (_bookLightPaper) {
+        pre.classList.remove("bg-slate-900", "text-slate-200", "border-slate-800");
+        pre.classList.add("bg-amber-50", "text-slate-900", "border-amber-200");
+    } else {
+        pre.classList.remove("bg-amber-50", "text-slate-900", "border-amber-200");
+        pre.classList.add("bg-slate-900", "text-slate-200", "border-slate-800");
+    }
+}
+
+function applyImageTransform() {
+    const img = document.getElementById("portalImageEl");
+    if (img) {
+        img.style.transform = `scale(${_imgScale}) rotate(${_imgDeg}deg)`;
+    }
+    const lbl = document.getElementById("imageZoomLabel");
+    if (lbl) lbl.textContent = `${Math.round(_imgScale * 100)}%`;
+}
+
+function zoomImageViewer(delta) {
+    _imgScale = Math.max(0.25, Math.min(4, _imgScale + delta));
+    applyImageTransform();
+}
+
+function resetImageViewer() {
+    _imgScale = 1;
+    _imgDeg = 0;
+    applyImageTransform();
+}
+
+function rotateImageViewer() {
+    _imgDeg = (_imgDeg + 90) % 360;
+    applyImageTransform();
+}
+
+function toggleYoutubeTheaterHeight() {
+    _ytExpanded = !_ytExpanded;
+    const box = document.getElementById("youtubeFrameContainer");
+    if (!box) return;
+    box.classList.toggle("h-[66vh]", !_ytExpanded);
+    box.classList.toggle("h-[80vh]", _ytExpanded);
+}
+
+function openUploadModal() {
+    const m = document.getElementById("uploadMaterialModal");
+    m.classList.remove("hidden");
+    m.classList.add("flex");
+}
+function closeUploadModal() {
+    const m = document.getElementById("uploadMaterialModal");
+    m.classList.add("hidden");
+    m.classList.remove("flex");
+}
+function toggleYoutubeInput() {
+    const checked = document.getElementById("useYoutubeCheckbox").checked;
+    const ytBox = document.getElementById("youtubeInputContainer");
+    const fileInput = document.getElementById("libraryFileInput");
+    const ytInput = document.getElementById("youtubeUrlInput");
+    if (checked) {
+        ytBox.classList.remove("hidden");
+        fileInput.required = false;
+        ytInput.required = true;
+    } else {
+        ytBox.classList.add("hidden");
+        fileInput.required = false;
+        ytInput.required = false;
+        ytInput.value = "";
+    }
+}
+document.getElementById("teacherLibraryUploadForm").addEventListener("submit", function (e) {
+    const checked = document.getElementById("useYoutubeCheckbox").checked;
+    const fileInput = document.getElementById("libraryFileInput");
+    const ytInput = document.getElementById("youtubeUrlInput");
+    if (checked) {
+        if (!ytInput.value.trim()) {
+            e.preventDefault();
+            alert("Please paste a YouTube URL.");
+            ytInput.focus();
+        }
+    } else if (!fileInput.files || fileInput.files.length === 0) {
+        e.preventDefault();
+        alert("Please choose a course file or check YouTube Link (Audio / Video).");
+    }
+});
+</script>
+{% endblock %}

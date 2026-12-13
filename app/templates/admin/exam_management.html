@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}Exam Management - SmartExam Control Center{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Top Header Banner -->
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+        <div>
+            <div class="flex items-center space-x-3">
+                <a href="/admin/dashboard" title="Back to Dashboard" class="text-slate-400 hover:text-slate-600 transition">
+                    <i class="fa-solid fa-arrow-left"></i>
+                </a>
+                <h1 class="text-2xl font-black text-slate-800 tracking-tight">Examination Management & Configuration</h1>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-800 border border-sky-300">
+                    <i class="fa-solid fa-sliders mr-1"></i> Control Desk
+                </span>
+            </div>
+            <p class="text-sm text-slate-500 mt-1">Configure launch parameters, set practice vs standard availability, and schedule automated launch dates/times.</p>
+        </div>
+
+        <div class="mt-4 sm:mt-0 flex flex-wrap gap-2">
+            <a href="/supervise" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center space-x-2">
+                <i class="fa-solid fa-video text-xs"></i>
+                <span>Supervise Live Exams</span>
+            </a>
+            <a href="/admin/dashboard" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center space-x-2">
+                <i class="fa-solid fa-gauge text-xs"></i>
+                <span>Admin Dashboard</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Status Filters -->
+    <div class="flex flex-wrap items-center gap-2 bg-white p-4 rounded-xl border border-slate-200 text-xs font-bold">
+        <span class="text-slate-400 uppercase tracking-wider mr-2">Filter Status:</span>
+        <a href="/admin/exam-management?filter_status=ALL" class="px-3 py-1.5 rounded-lg border transition {% if filter_status == 'ALL' %}bg-slate-800 text-white border-slate-800{% else %}bg-slate-50 text-slate-600 hover:bg-slate-100 border-slate-200{% endif %}">All Submitted Exams</a>
+        <a href="/admin/exam-management?filter_status=READY_FOR_LAUNCH" class="px-3 py-1.5 rounded-lg border transition {% if filter_status == 'READY_FOR_LAUNCH' %}bg-amber-500 text-slate-950 border-amber-500{% else %}bg-slate-50 text-slate-600 hover:bg-slate-100 border-slate-200{% endif %}">Ready for Launch</a>
+        <a href="/admin/exam-management?filter_status=ACTIVE" class="px-3 py-1.5 rounded-lg border transition {% if filter_status == 'ACTIVE' %}bg-emerald-600 text-white border-emerald-600{% else %}bg-slate-50 text-slate-600 hover:bg-slate-100 border-slate-200{% endif %}">Currently Active</a>
+        <a href="/admin/exam-management?filter_status=SCHEDULED" class="px-3 py-1.5 rounded-lg border transition {% if filter_status == 'SCHEDULED' %}bg-indigo-600 text-white border-indigo-600{% else %}bg-slate-50 text-slate-600 hover:bg-slate-100 border-slate-200{% endif %}">Scheduled</a>
+        <a href="/admin/exam-management?filter_status=COMPLETED" class="px-3 py-1.5 rounded-lg border transition {% if filter_status == 'COMPLETED' %}bg-slate-600 text-white border-slate-600{% else %}bg-slate-50 text-slate-600 hover:bg-slate-100 border-slate-200{% endif %}">Completed</a>
+    </div>
+
+    <!-- Master Examination Registry Table -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/60">
+            <div>
+                <h3 class="font-bold text-slate-800 text-base">All Departmental Exam Papers</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Comprehensive view of teacher-prepared and administrator-managed examinations</p>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="bg-slate-100/70 text-slate-600 text-xs uppercase tracking-wider">
+                        <th class="p-3 pl-5">Course / Code</th>
+                        <th class="p-3">Exam Paper</th>
+                        <th class="p-3">Mode</th>
+                        <th class="p-3">Duration & Window</th>
+                        <th class="p-3">Status</th>
+                        <th class="p-3 text-right pr-5">Admin Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for exam in exams_list %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="p-3 pl-5">
+                            <span class="font-bold text-slate-800">{{ exam.course.code }}</span>
+                            <span class="block text-xs text-slate-500">{{ exam.course.department }}</span>
+                        </td>
+                        <td class="p-3">
+                            <span class="font-semibold text-slate-800">{{ exam.title }}</span>
+                            <span class="block text-xs text-slate-400">{{ exam.questions|length }} Questions &bull; Pass: {{ exam.passing_score }}%</span>
+                        </td>
+                        <td class="p-3">
+                            {% if exam.exam_mode == 'PRACTICE' %}
+                            <span class="px-2 py-0.5 rounded text-xs font-bold bg-purple-100 text-purple-800 border border-purple-200">
+                                <i class="fa-solid fa-graduation-cap mr-1"></i> Practice (Endless)
+                            </span>
+                            {% else %}
+                            <span class="px-2 py-0.5 rounded text-xs font-bold bg-blue-100 text-blue-800 border border-blue-200">
+                                <i class="fa-solid fa-stopwatch mr-1"></i> Standard Timed
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="p-3 font-mono text-xs text-slate-600">
+                            <div>Student Time: <strong>{{ exam.duration_minutes }}m</strong></div>
+                            {% if exam.status.value == 'ACTIVE' and exam.exam_mode != 'PRACTICE' %}
+                            <div class="text-[11px] text-emerald-600">Until: {{ exam.end_window.strftime('%H:%M UTC') }}</div>
+                            {% elif exam.status.value == 'SCHEDULED' %}
+                            <div class="text-[11px] text-indigo-600">Auto-Launch: {{ exam.scheduled_at.strftime('%Y-%m-%d %H:%M') if exam.scheduled_at else 'TBD' }}</div>
+                            {% endif %}
+                        </td>
+                        <td class="p-3">
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold 
+                                {% if exam.status.value == 'ACTIVE' %}bg-emerald-100 text-emerald-800 border border-emerald-300 animate-pulse
+                                {% elif exam.status.value == 'READY_FOR_LAUNCH' %}bg-amber-100 text-amber-800 border border-amber-300
+                                {% elif exam.status.value == 'SCHEDULED' %}bg-indigo-100 text-indigo-800 border border-indigo-300
+                                {% elif exam.status.value == 'COMPLETED' %}bg-slate-200 text-slate-700
+                                {% else %}bg-slate-100 text-slate-500{% endif %}">
+                                ● {{ exam.status.value.replace('_', ' ') }}
+                            </span>
+                        </td>
+                        <td class="p-3 text-right pr-5">
+                            <div class="flex items-center justify-end space-x-2">
+                                {% if exam.status.value in ['READY_FOR_LAUNCH', 'SCHEDULED', 'COMPLETED'] %}
+                                <button onclick="openLaunchModal('{{ exam.id }}', '{{ exam.title }}', '{{ exam.duration_minutes }}', '{{ exam.passing_score }}', '{{ exam.exam_mode }}', '{{ exam.target_grade_level or exam.course.grade_level or 'ALL' }}', '{{ exam.course_id }}')"
+                                        class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-sm transition flex items-center space-x-1">
+                                    <i class="fa-solid fa-sliders text-[10px]"></i>
+                                    <span>Configure & Launch</span>
+                                </button>
+                                {% elif exam.status.value == 'ACTIVE' %}
+                                <a href="/supervise?exam_id={{ exam.id }}" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-xs font-semibold border border-indigo-200 transition">
+                                    Supervise
+                                </a>
+                                <form action="/admin/exams/{{ exam.id }}/end-session" method="POST" onsubmit="return confirm('End this exam session? All students currently writing will have their answers auto-submitted.');">
+                                    <button type="submit" class="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold shadow-sm transition flex items-center space-x-1">
+                                        <i class="fa-solid fa-circle-stop text-[10px]"></i>
+                                        <span>End Session</span>
+                                    </button>
+                                </form>
+                                {% if exam.exam_mode == 'PRACTICE' %}
+                                <form action="/admin/exams/{{ exam.id }}/stop" method="POST" onsubmit="return confirm('Stop this practice exam and remove from student dashboards?');">
+                                    <button type="submit" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold shadow-sm transition flex items-center space-x-1">
+                                        <i class="fa-solid fa-stop text-[10px]"></i>
+                                        <span>Stop Practice</span>
+                                    </button>
+                                </form>
+                                {% endif %}
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="p-8 text-center text-slate-400 text-sm">
+                            No exams match the selected filter criteria.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- Admin Launch & Schedule Modal -->
+{% include "admin/_launch_modal.html" %}
+
+{% endblock %}

@@ -1,0 +1,925 @@
+{% extends "base.html" %}
+
+{% block title %}Question Bank Builder - SmartExam{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Top Header -->
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+        <div>
+            <div class="flex items-center space-x-3">
+                <a href="/teacher/dashboard" class="text-slate-400 hover:text-slate-600 transition">
+                    <i class="fa-solid fa-arrow-left"></i>
+                </a>
+                <h1 class="text-2xl font-black text-slate-800 tracking-tight">Question Bank Builder</h1>
+            </div>
+            <p class="text-sm text-slate-500 mt-1">Author and organize exam questions with automatic and manual grading keys, formulas, and graph/diagram attachments.</p>
+            {% if selected_exam %}
+            <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                <span class="px-2.5 py-0.5 rounded-full font-bold {% if selected_exam.is_departmental %}bg-emerald-100 text-emerald-800 border border-emerald-200{% else %}bg-indigo-100 text-indigo-800 border border-indigo-200{% endif %}">
+                    Exam Type: {% if selected_exam.is_departmental %}Departmental{% else %}Sectional{% endif %}
+                </span>
+                <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold border border-slate-200">
+                    {{ selected_exam.course.title }} ({{ selected_exam.course.grade_level or 'All Grades' }})
+                </span>
+                <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold border border-slate-200">
+                    Duration: {{ selected_exam.duration_minutes }} mins
+                </span>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="mt-4 sm:mt-0 flex flex-wrap items-center gap-2">
+            <button type="button" onclick="openPrepareExamModal()"
+                    class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center space-x-1.5">
+                <i class="fa-solid fa-file-circle-plus text-xs"></i>
+                <span>Prepare New Exam Paper</span>
+            </button>
+            {% if selected_exam %}
+                {% if not selected_exam.is_departmental or (selected_exam.main_teacher_id or selected_exam.created_by_teacher_id) == user.id %}
+                <!-- Item 6: Edit Exam Metadata Button -->
+                <button type="button" onclick="openEditExamModal()"
+                        class="px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-xl border border-indigo-200 transition flex items-center space-x-1.5"
+                        title="Edit Course, Title, Instructions, Duration and Passing Cutoff">
+                    <i class="fa-solid fa-pen-to-square text-xs"></i>
+                    <span>Edit Exam Paper</span>
+                </button>
+
+                <!-- Item 5: Delete Exam Button -->
+                <form action="/teacher/exams/{{ selected_exam.id }}/delete" method="POST" onsubmit="return confirm('Permanently delete exam: {{ selected_exam.title }}?');" class="inline">
+                    <button type="submit" class="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold rounded-xl border border-red-200 transition flex items-center space-x-1" title="Delete this examination paper">
+                        <i class="fa-solid fa-trash-can text-xs"></i>
+                        <span>Delete Exam</span>
+                    </button>
+                </form>
+
+                <!-- Item 5: Relaunch Exam Button -->
+                {% if selected_exam.status.value in ['COMPLETED', 'READY_FOR_LAUNCH', 'SCHEDULED'] %}
+                <form action="/teacher/exams/{{ selected_exam.id }}/relaunch" method="POST" onsubmit="return confirm('Relaunch this exam for a new testing session?');" class="inline">
+                    <button type="submit" class="px-3 py-2 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-bold rounded-xl border border-sky-300 transition flex items-center space-x-1" title="Mark ready for admin launch again">
+                        <i class="fa-solid fa-rotate-right text-xs"></i>
+                        <span>Relaunch</span>
+                    </button>
+                </form>
+                {% endif %}
+                {% endif %}
+
+                <!-- Item 5: Clear Results Button -->
+                {% if selected_exam.sessions|length > 0 %}
+                <form action="/teacher/exams/{{ selected_exam.id }}/clear-results" method="POST" onsubmit="return confirm('Clear candidate test attempts and report records for this exam?');" class="inline">
+                    <button type="submit" class="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold rounded-xl border border-amber-300 transition flex items-center space-x-1" title="Clear student results">
+                        <i class="fa-solid fa-broom text-xs"></i>
+                        <span>Clear Results</span>
+                    </button>
+                </form>
+                {% endif %}
+
+                <!-- Status Badges & Creator-Only Submit Button -->
+                {% if selected_exam.status.value == 'DRAFT' and selected_exam.questions|length > 0 %}
+                    {% if not selected_exam.is_departmental or (selected_exam.main_teacher_id or selected_exam.created_by_teacher_id) == user.id %}
+                    <form action="/teacher/exams/{{ selected_exam.id }}/mark-ready" method="POST" class="inline">
+                        <button type="submit" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black rounded-xl shadow-sm transition flex items-center space-x-1.5">
+                            <i class="fa-solid fa-check-double text-xs"></i>
+                            <span>Submit for Admin Launch</span>
+                        </button>
+                    </form>
+                    {% else %}
+                    <span class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-semibold flex items-center space-x-1.5">
+                        <i class="fa-solid fa-users text-indigo-600"></i>
+                        <span>Only the exam creator ({{ selected_exam.creator.full_name if selected_exam.creator else 'Creator' }}) can submit this departmental exam</span>
+                    </span>
+                    {% endif %}
+                {% elif selected_exam.status.value == 'READY_FOR_LAUNCH' %}
+                <span class="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-300 text-xs font-bold flex items-center space-x-1.5">
+                    <i class="fa-solid fa-hourglass-half"></i>
+                    <span>Ready for Admin Launch</span>
+                </span>
+                {% elif selected_exam.status.value == 'ACTIVE' %}
+                <span class="px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold flex items-center space-x-1.5 animate-pulse">
+                    <i class="fa-solid fa-bolt"></i>
+                    <span>Live Active Exam</span>
+                </span>
+                {% endif %}
+
+                <!-- Item 5: Add Question ONLY if DRAFT -->
+                {% if selected_exam.status.value == 'DRAFT' %}
+                <button onclick="openAddQuestionModal()" 
+                        class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-plus text-xs"></i>
+                    <span>Add Question</span>
+                </button>
+                {% else %}
+                <span class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-500 border border-slate-200 text-xs font-bold flex items-center space-x-1" title="Questions locked because exam has been submitted for launch or is active">
+                    <i class="fa-solid fa-lock text-[11px]"></i>
+                    <span>Questions Locked</span>
+                </span>
+                {% endif %}
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Exam Selector Filter & Exam Info Card -->
+    {% if selected_exam %}
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div class="flex items-center space-x-3">
+                <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">Active Exam:</label>
+                <select onchange="window.location.href='/teacher/questions?exam_id=' + this.value" 
+                        class="px-3 py-1.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                    {% for e in exams %}
+                    <option value="{{ e.id }}" {% if selected_exam.id == e.id %}selected{% endif %}>
+                        {{ e.course.code }}: {{ e.title }} ({{ e.questions|length }} questions)
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Exam Quick Stats -->
+            <div class="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-600">
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200">
+                    <i class="fa-solid fa-book-bookmark text-indigo-500 mr-1"></i>Course: <strong>{{ selected_exam.course.code }}</strong>
+                </span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200">
+                    <i class="fa-regular fa-clock text-indigo-500 mr-1"></i>Duration: <strong>{{ selected_exam.duration_minutes }}m</strong>
+                </span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200">
+                    <i class="fa-solid fa-award text-amber-500 mr-1"></i>Cutoff: <strong>{{ selected_exam.passing_score }}%</strong>
+                </span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200">
+                    Mode: <strong>{{ selected_exam.exam_mode }}</strong>
+                </span>
+            </div>
+        </div>
+
+        {% if selected_exam.description %}
+        <p class="text-xs text-slate-500 italic bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+            <strong>Instructions:</strong> {{ selected_exam.description }}
+        </p>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Questions List (Item 5: Edit and Delete buttons only active if DRAFT) -->
+    {% if selected_exam %}
+    <div class="space-y-4">
+        {% for q in selected_exam.questions %}
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+            <div class="flex justify-between items-start">
+                <div class="flex items-center space-x-3">
+                    <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-700 font-bold flex items-center justify-center text-sm border border-indigo-200">
+                        Q{{ loop.index }}
+                    </span>
+                    <span class="px-2 py-0.5 rounded text-[11px] font-bold 
+                        {% if q.type.value == 'MULTIPLE_CHOICE' %}bg-blue-100 text-blue-800
+                        {% elif q.type.value == 'TRUE_FALSE' %}bg-purple-100 text-purple-800
+                        {% elif q.type.value == 'SHORT_ANSWER' %}bg-amber-100 text-amber-800
+                        {% else %}bg-emerald-100 text-emerald-800{% endif %}">
+                        {{ q.type.value.replace('_', ' ') }}
+                    </span>
+                    {% if q.added_by_teacher_name %}
+                    <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                        Prepared by: {{ q.added_by_teacher_name }}
+                    </span>
+                    {% endif %}
+                    {% if q.image_url %}
+                    <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-indigo-100 text-indigo-800 flex items-center space-x-1">
+                        <i class="fa-regular fa-image"></i>
+                        <span>Has Diagram/Graph</span>
+                    </span>
+                    {% endif %}
+                </div>
+
+                <div class="flex items-center space-x-2">
+                    <span class="text-xs font-mono font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">
+                        {{ q.points }} Points
+                    </span>
+
+                    <!-- Item 5: Edit / Delete Question only allowed if exam is in DRAFT status and owned by teacher in collaborative mode -->
+                    {% if selected_exam.status.value == 'DRAFT' and (not selected_exam.is_departmental or not q.added_by_teacher_id or q.added_by_teacher_id == user.id) %}
+                    <button type="button" 
+                            onclick='openEditQuestionModal("{{ q.id }}", "{{ q.type.value }}", {{ q.prompt | tojson }}, {{ q.points }}, {{ (q.options | map(attribute="text") | list) | tojson }}, {{ (q.options | map(attribute="is_correct") | list) | tojson }}, {{ q.image_url | tojson if q.image_url else "null" }})'
+                            class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-xs font-semibold border border-indigo-200 transition flex items-center space-x-1"
+                            title="Edit Question">
+                        <i class="fa-solid fa-pen-to-square text-[11px]"></i>
+                        <span>Edit</span>
+                    </button>
+                    <form action="/teacher/questions/{{ q.id }}/delete" method="POST" onsubmit="return confirm('Are you sure you want to permanently delete Question #{{ loop.index }}?');" class="inline">
+                        <button type="submit" 
+                                class="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-semibold border border-red-200 transition flex items-center space-x-1"
+                                title="Delete Question">
+                            <i class="fa-solid fa-trash-can text-[11px]"></i>
+                            <span>Delete</span>
+                        </button>
+                    </form>
+                    {% else %}
+                    <span class="text-[11px] text-slate-400 font-medium px-2 py-1 rounded bg-slate-50 border border-slate-200">
+                        <i class="fa-solid fa-lock text-[10px] mr-1"></i>Locked
+                    </span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Question Prompt -->
+            <div class="text-base font-semibold text-slate-800 pl-11 katex-render-target">
+                {{ q.prompt }}
+            </div>
+
+            <!-- Attached Image / Graph / Diagram -->
+            {% if q.image_url %}
+            <div class="pl-11 pt-1">
+                <div class="p-2.5 bg-slate-50 rounded-xl border border-slate-200 inline-block max-w-sm">
+                    <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center space-x-1">
+                        <i class="fa-regular fa-image text-indigo-500"></i>
+                        <span>Attached Reference Diagram / Chart:</span>
+                    </div>
+                    <a href="{{ q.image_url }}" target="_blank" title="Click to view full image in new tab">
+                        <img src="{{ q.image_url }}" alt="Question Diagram" class="max-h-48 rounded-lg object-contain border border-slate-300 hover:opacity-90 transition">
+                    </a>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Options if Multiple Choice or True/False -->
+            {% if q.options %}
+            <div class="pl-11 grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+                {% for opt in q.options %}
+                <div class="p-2.5 rounded-xl border text-xs flex items-center justify-between
+                    {% if opt.is_correct %}bg-emerald-50/80 border-emerald-300 text-emerald-900 font-medium
+                    {% else %}bg-slate-50 border-slate-200 text-slate-600{% endif %}">
+                    <span>{{ opt.text }}</span>
+                    {% if opt.is_correct %}
+                    <span class="text-[10px] uppercase font-bold text-emerald-700 bg-white px-2 py-0.5 rounded border border-emerald-300">
+                        ✓ Correct Answer
+                    </span>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+        {% else %}
+        <div class="p-12 text-center bg-white rounded-2xl border border-slate-200 text-slate-400">
+            <i class="fa-solid fa-folder-open text-4xl mb-3 text-slate-300"></i>
+            <p class="font-medium text-slate-600">No questions added to this exam yet.</p>
+            {% if selected_exam.status.value == 'DRAFT' %}
+            <p class="text-xs text-slate-400 mt-1">Click "Add Question" above to start populating this exam.</p>
+            {% else %}
+            <p class="text-xs text-slate-400 mt-1">This exam has already been submitted for admin launch.</p>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+</div>
+
+<!-- Item 6: Edit Exam Metadata Modal -->
+{% if selected_exam %}
+<div id="editExamModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 border border-slate-200">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-black text-slate-800 flex items-center space-x-2">
+                <i class="fa-solid fa-pen-to-square text-indigo-600"></i>
+                <span>Edit Examination Paper Details</span>
+            </h3>
+            <button onclick="document.getElementById('editExamModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <form action="/teacher/exams/{{ selected_exam.id }}/edit" method="POST" class="space-y-4">
+            <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Select Subject Course</label>
+                <select name="course_id" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                    {% for c in courses %}
+                    <option value="{{ c.id }}" {% if selected_exam.course_id == c.id %}selected{% endif %}>{{ c.code }} - {{ c.title }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Exam Title</label>
+                <input type="text" name="title" value="{{ selected_exam.title }}" required
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Instructions / Description</label>
+                <textarea name="description" rows="2"
+                          class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">{{ selected_exam.description or '' }}</textarea>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Duration (Mins)</label>
+                    <input type="number" name="duration_minutes" value="{{ selected_exam.duration_minutes }}" min="5" max="360" required
+                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Passing Cutoff (%)</label>
+                    <input type="number" name="passing_score" value="{{ selected_exam.passing_score }}" min="1" max="100" required
+                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2 pt-1">
+                <input type="checkbox" id="edit_shuffle" name="shuffle_questions" value="true" {% if selected_exam.shuffle_questions %}checked{% endif %} class="rounded text-indigo-600 focus:ring-indigo-500">
+                <label for="edit_shuffle" class="text-xs text-slate-700 font-medium">Shuffle question order for each student</label>
+            </div>
+
+            <div class="pt-2 flex justify-end space-x-2">
+                <button type="button" onclick="document.getElementById('editExamModal').classList.add('hidden')"
+                        class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-sm font-semibold hover:bg-slate-100 transition">
+                    Cancel
+                </button>
+                <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-md transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-floppy-disk text-xs"></i>
+                    <span>Save Changes</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<!-- Add Question Modal -->
+<div id="addQuestionModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 border border-slate-200 max-h-[90vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-black text-slate-800">Add New Question</h3>
+            <button onclick="document.getElementById('addQuestionModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <form id="addQuestionForm" action="/teacher/questions/create" method="POST" enctype="multipart/form-data" class="space-y-4">
+            <input type="hidden" name="exam_id" value="{{ selected_exam.id if selected_exam else '' }}">
+
+            <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Question Type</label>
+                <select id="q_type" name="type" onchange="toggleOptionFields(this.value)"
+                        class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                    <option value="MULTIPLE_CHOICE">Multiple Choice (Single Answer)</option>
+                    <option value="TRUE_FALSE">True / False</option>
+                    <option value="SHORT_ANSWER">Short Answer (Written)</option>
+                    <option value="ESSAY">Essay (Subjective / Descriptive)</option>
+                </select>
+            </div>
+
+            <div>
+                <div class="flex justify-between items-center mb-1">
+                    <label class="block text-xs font-bold text-slate-600 uppercase">Question Prompt</label>
+                    <span class="text-[11px] text-indigo-600 font-semibold"><i class="fa-solid fa-square-root-variable mr-1"></i>LaTeX Math & Chemical Reactions</span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5 mb-2 p-1.5 bg-slate-100 rounded-lg border border-slate-200 text-xs">
+                    <span class="text-[10px] font-bold text-slate-500 uppercase px-1">Quick Insert:</span>
+                    <button type="button" onclick="insertSnippet('$\\ce{CH4 + 2O2 -> CO2 + 2H2O}$')" class="px-2 py-0.5 bg-white hover:bg-indigo-50 hover:text-indigo-700 rounded border border-slate-300 font-mono text-[11px] font-semibold transition" title="Chemical Reaction">\ce{...}</button>
+                    <button type="button" onclick="insertSnippet('$$E = mc^2$$')" class="px-2 py-0.5 bg-white hover:bg-indigo-50 hover:text-indigo-700 rounded border border-slate-300 font-mono text-[11px] font-semibold transition" title="Display Math">$$...$$</button>
+                    <button type="button" onclick="insertSnippet('$\\frac{a}{b}$')" class="px-2 py-0.5 bg-white hover:bg-indigo-50 hover:text-indigo-700 rounded border border-slate-300 font-mono text-[11px] font-semibold transition" title="Fraction">\frac{a}{b}</button>
+                    <button type="button" onclick="insertSnippet('$\\sqrt{x}$')" class="px-2 py-0.5 bg-white hover:bg-indigo-50 hover:text-indigo-700 rounded border border-slate-300 font-mono text-[11px] font-semibold transition" title="Square Root">\sqrt{x}</button>
+                    <button type="button" onclick="insertSnippet('x^2')" class="px-2 py-0.5 bg-white hover:bg-indigo-50 hover:text-indigo-700 rounded border border-slate-300 font-mono text-[11px] font-semibold transition" title="Superscript">x²</button>
+                    <button type="button" onclick="insertSnippet('x_1')" class="px-2 py-0.5 bg-white hover:bg-indigo-50 hover:text-indigo-700 rounded border border-slate-300 font-mono text-[11px] font-semibold transition" title="Subscript">x₁</button>
+                    <button type="button" onclick="insertSnippet('$\\Delta H^\\circ$')" class="px-2 py-0.5 bg-white hover:bg-indigo-50 hover:text-indigo-700 rounded border border-slate-300 font-mono text-[11px] font-semibold transition" title="Delta">\Delta</button>
+                    <button type="button" onclick="insertSnippet('$\\rightarrow$')" class="px-2 py-0.5 bg-white hover:bg-indigo-50 hover:text-indigo-700 rounded border border-slate-300 font-mono text-[11px] font-semibold transition" title="Arrow">\rightarrow</button>
+                </div>
+
+                <textarea id="prompt_input" name="prompt" rows="3" required 
+                          oninput="updateMathPreview(this.value); scheduleDraftSave()"
+                          placeholder="Type question prompt... Use $...$ for inline math or $\ce{...}$ for chemical reactions"
+                          class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-sans"></textarea>
+
+                <div class="mt-2 p-3 bg-slate-50 rounded-xl border border-dashed border-indigo-200">
+                    <div class="flex justify-between items-center text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                        <span><i class="fa-solid fa-eye mr-1 text-indigo-500"></i>Live Formula & Chemical Preview:</span>
+                        <span class="text-indigo-600 font-mono">KaTeX + mhchem Engine</span>
+                    </div>
+                    <div id="math_preview" class="text-sm text-slate-800 font-medium min-h-[1.5rem] py-1">
+                        <span class="text-slate-400 italic text-xs">Preview will appear here as you type equations or reactions...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Image / Diagram / Graph Upload -->
+            <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">
+                    <i class="fa-regular fa-image text-indigo-600 mr-1"></i>Attach Image / Diagram / Graph (Optional)
+                </label>
+                <div class="flex items-center space-x-3">
+                    <input type="file" id="add_question_image" name="image" accept="image/*" onchange="previewAddQuestionImage(this)"
+                           class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer border border-slate-300 rounded-xl p-1 bg-white">
+                </div>
+                <div id="add_image_preview_box" class="hidden mt-2 p-2 bg-slate-50 rounded-xl border border-slate-200 text-center">
+                    <div class="text-[10px] font-bold text-slate-400 uppercase mb-1">Selected Image Preview:</div>
+                    <img id="add_image_preview" src="" alt="Preview" class="max-h-36 rounded-lg object-contain mx-auto border border-slate-200">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Points Allocated</label>
+                <input type="number" step="0.5" id="q_points" name="points" value="10.0" min="0.5" required
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+
+            <!-- MCQ Options Section -->
+            <div id="mcq_options" class="space-y-2 pt-2 border-t border-slate-200">
+                <label class="block text-xs font-bold text-slate-600 uppercase">Answer Options & Correct Key</label>
+                <p class="text-[11px] text-slate-400">Select the radio button next to the correct answer choice:</p>
+
+                <div class="flex items-center space-x-2">
+                    <input type="radio" id="correct_0" name="correct_index" value="0" checked class="text-indigo-600 focus:ring-indigo-500">
+                    <input type="text" id="opt_0" name="option_text" placeholder="Option A" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs">
+                </div>
+                <div class="flex items-center space-x-2">
+                    <input type="radio" id="correct_1" name="correct_index" value="1" class="text-indigo-600 focus:ring-indigo-500">
+                    <input type="text" id="opt_1" name="option_text" placeholder="Option B" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs">
+                </div>
+                <div class="flex items-center space-x-2">
+                    <input type="radio" id="correct_2" name="correct_index" value="2" class="text-indigo-600 focus:ring-indigo-500">
+                    <input type="text" id="opt_2" name="option_text" placeholder="Option C" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs">
+                </div>
+                <div class="flex items-center space-x-2">
+                    <input type="radio" id="correct_3" name="correct_index" value="3" class="text-indigo-600 focus:ring-indigo-500">
+                    <input type="text" id="opt_3" name="option_text" placeholder="Option D" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs">
+                </div>
+            </div>
+
+            <div class="pt-3 flex justify-between items-center">
+                <span id="auto_save_indicator" class="text-[11px] text-slate-400 font-medium flex items-center space-x-1">
+                    <i class="fa-regular fa-floppy-disk"></i>
+                    <span>Auto-drafts as you type</span>
+                </span>
+                <div class="flex items-center space-x-2">
+                    <button type="button" onclick="clearDraft(); document.getElementById('addQuestionModal').classList.add('hidden')"
+                            class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-sm font-semibold hover:bg-slate-100 transition">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-sm transition">
+                        Save Question
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Question Modal -->
+<div id="editQuestionModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 border border-slate-200 max-h-[90vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-black text-slate-800 flex items-center space-x-2">
+                <i class="fa-solid fa-pen-to-square text-indigo-600"></i>
+                <span>Edit Question</span>
+            </h3>
+            <button onclick="document.getElementById('editQuestionModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <form id="editQuestionForm" method="POST" action="" enctype="multipart/form-data" class="space-y-4">
+            <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Question Type</label>
+                <select id="edit_q_type" name="type" onchange="toggleEditOptionFields(this.value)"
+                        class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                    <option value="MULTIPLE_CHOICE">Multiple Choice (Single Answer)</option>
+                    <option value="TRUE_FALSE">True / False</option>
+                    <option value="SHORT_ANSWER">Short Answer (Written)</option>
+                    <option value="ESSAY">Essay (Subjective / Descriptive)</option>
+                </select>
+            </div>
+
+            <div>
+                <div class="flex justify-between items-center mb-1">
+                    <label class="block text-xs font-bold text-slate-600 uppercase">Question Prompt</label>
+                    <span class="text-[11px] text-indigo-600 font-semibold"><i class="fa-solid fa-square-root-variable mr-1"></i>LaTeX Math & Chemistry</span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5 mb-2 p-1.5 bg-slate-100 rounded-lg border border-slate-200 text-xs">
+                    <button type="button" onclick="insertEditSnippet('$\\ce{CH4 + 2O2 -> CO2 + 2H2O}$')" class="px-2 py-0.5 bg-white hover:bg-indigo-50 hover:text-indigo-700 rounded border border-slate-300 font-mono text-[11px] font-semibold transition">\ce{...}</button>
+                    <button type="button" onclick="insertEditSnippet('$$E = mc^2$$')" class="px-2 py-0.5 bg-white hover:bg-indigo-50 hover:text-indigo-700 rounded border border-slate-300 font-mono text-[11px] font-semibold transition">$$...$$</button>
+                    <button type="button" onclick="insertEditSnippet('$\\frac{a}{b}$')" class="px-2 py-0.5 bg-white hover:bg-indigo-50 hover:text-indigo-700 rounded border border-slate-300 font-mono text-[11px] font-semibold transition">\frac{a}{b}</button>
+                    <button type="button" onclick="insertEditSnippet('$\\sqrt{x}$')" class="px-2 py-0.5 bg-white hover:bg-indigo-50 hover:text-indigo-700 rounded border border-slate-300 font-mono text-[11px] font-semibold transition">\sqrt{x}</button>
+                    <button type="button" onclick="insertEditSnippet('x^2')" class="px-2 py-0.5 bg-white hover:bg-indigo-50 hover:text-indigo-700 rounded border border-slate-300 font-mono text-[11px] font-semibold transition">x²</button>
+                    <button type="button" onclick="insertEditSnippet('$\\Delta H^\\circ$')" class="px-2 py-0.5 bg-white hover:bg-indigo-50 hover:text-indigo-700 rounded border border-slate-300 font-mono text-[11px] font-semibold transition">\Delta</button>
+                </div>
+
+                <textarea id="edit_prompt_input" name="prompt" rows="3" required 
+                          oninput="updateEditMathPreview(this.value)"
+                          class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-sans"></textarea>
+
+                <div class="mt-2 p-3 bg-slate-50 rounded-xl border border-dashed border-indigo-200">
+                    <div class="flex justify-between items-center text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                        <span><i class="fa-solid fa-eye mr-1 text-indigo-500"></i>Live Formula & Chemical Preview:</span>
+                    </div>
+                    <div id="edit_math_preview" class="text-sm text-slate-800 font-medium min-h-[1.5rem] py-1"></div>
+                </div>
+            </div>
+
+            <!-- Image / Diagram / Graph in Edit Question Modal -->
+            <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">
+                    <i class="fa-regular fa-image text-indigo-600 mr-1"></i>Attached Diagram / Graph
+                </label>
+                <div id="edit_current_image_container" class="hidden mb-2 p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-bold text-slate-400 uppercase mb-1">Current Image:</div>
+                        <img id="edit_current_image_preview" src="" alt="Current diagram" class="max-h-24 rounded-lg object-contain border border-slate-200">
+                    </div>
+                    <label class="flex items-center space-x-1.5 text-xs font-bold text-red-600 cursor-pointer hover:text-red-800 bg-red-50 p-2 rounded-lg border border-red-200">
+                        <input type="checkbox" id="edit_remove_image" name="remove_image" value="true" class="rounded text-red-600">
+                        <span>Remove Image</span>
+                    </label>
+                </div>
+
+                <div class="text-[11px] text-slate-500 mb-1">Upload new or replacement image:</div>
+                <input type="file" id="edit_question_image" name="image" accept="image/*" onchange="previewEditQuestionImage(this)"
+                       class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer border border-slate-300 rounded-xl p-1 bg-white">
+                <div id="edit_new_image_preview_box" class="hidden mt-2 p-2 bg-slate-50 rounded-xl border border-slate-200 text-center">
+                    <div class="text-[10px] font-bold text-slate-400 uppercase mb-1">New Image Preview:</div>
+                    <img id="edit_new_image_preview" src="" alt="New Preview" class="max-h-36 rounded-lg object-contain mx-auto border border-slate-200">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Points Allocated</label>
+                <input type="number" step="0.5" id="edit_points" name="points" min="0.5" required
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+
+            <!-- Edit MCQ Options Section -->
+            <div id="edit_mcq_options" class="space-y-2 pt-2 border-t border-slate-200">
+                <label class="block text-xs font-bold text-slate-600 uppercase">Answer Options & Correct Key</label>
+                <div class="flex items-center space-x-2">
+                    <input type="radio" id="edit_correct_0" name="correct_index" value="0" class="text-indigo-600 focus:ring-indigo-500">
+                    <input type="text" id="edit_opt_0" name="option_text" placeholder="Option A" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs">
+                </div>
+                <div class="flex items-center space-x-2">
+                    <input type="radio" id="edit_correct_1" name="correct_index" value="1" class="text-indigo-600 focus:ring-indigo-500">
+                    <input type="text" id="edit_opt_1" name="option_text" placeholder="Option B" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs">
+                </div>
+                <div class="flex items-center space-x-2">
+                    <input type="radio" id="edit_correct_2" name="correct_index" value="2" class="text-indigo-600 focus:ring-indigo-500">
+                    <input type="text" id="edit_opt_2" name="option_text" placeholder="Option C" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs">
+                </div>
+                <div class="flex items-center space-x-2">
+                    <input type="radio" id="edit_correct_3" name="correct_index" value="3" class="text-indigo-600 focus:ring-indigo-500">
+                    <input type="text" id="edit_opt_3" name="option_text" placeholder="Option D" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs">
+                </div>
+            </div>
+
+            <div class="pt-3 flex justify-end space-x-2">
+                <button type="button" onclick="document.getElementById('editQuestionModal').classList.add('hidden')"
+                        class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-sm font-semibold hover:bg-slate-100 transition">
+                    Cancel
+                </button>
+                <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-sm transition">
+                    Save Changes
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function openEditExamModal() {
+    const modal = document.getElementById('editExamModal');
+    if (modal) modal.classList.remove('hidden');
+}
+
+function toggleOptionFields(type) {
+    const mcqDiv = document.getElementById('mcq_options');
+    if (type === 'MULTIPLE_CHOICE' || type === 'TRUE_FALSE') {
+        mcqDiv.classList.remove('hidden');
+    } else {
+        mcqDiv.classList.add('hidden');
+    }
+}
+
+function toggleEditOptionFields(type) {
+    const mcqDiv = document.getElementById('edit_mcq_options');
+    if (type === 'MULTIPLE_CHOICE' || type === 'TRUE_FALSE') {
+        mcqDiv.classList.remove('hidden');
+    } else {
+        mcqDiv.classList.add('hidden');
+    }
+}
+
+function previewAddQuestionImage(input) {
+    const box = document.getElementById('add_image_preview_box');
+    const img = document.getElementById('add_image_preview');
+    if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            img.src = e.target.result;
+            box.classList.remove('hidden');
+        };
+        reader.readAsDataURL(input.files[0]);
+    } else {
+        box.classList.add('hidden');
+    }
+}
+
+function previewEditQuestionImage(input) {
+    const box = document.getElementById('edit_new_image_preview_box');
+    const img = document.getElementById('edit_new_image_preview');
+    if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            img.src = e.target.result;
+            box.classList.remove('hidden');
+        };
+        reader.readAsDataURL(input.files[0]);
+    } else {
+        box.classList.add('hidden');
+    }
+}
+
+function updateMathPreview(text) {
+    const previewEl = document.getElementById('math_preview');
+    if (!text || !text.trim()) {
+        previewEl.innerHTML = '<span class="text-slate-400 italic text-xs">Preview will appear here as you type equations or reactions...</span>';
+        return;
+    }
+    previewEl.innerText = text;
+    if (typeof renderMathInElement === 'function') {
+        renderMathInElement(previewEl, {
+            delimiters: [
+                {left: '$$', right: '$$', display: true},
+                {left: '$', right: '$', display: false},
+                {left: '\\(', right: '\\)', display: false},
+                {left: '\\[', right: '\\]', display: true}
+            ],
+            throwOnError: false
+        });
+    }
+}
+
+function updateEditMathPreview(text) {
+    const previewEl = document.getElementById('edit_math_preview');
+    if (!text || !text.trim()) {
+        previewEl.innerHTML = '<span class="text-slate-400 italic text-xs">Preview will appear here...</span>';
+        return;
+    }
+    previewEl.innerText = text;
+    if (typeof renderMathInElement === 'function') {
+        renderMathInElement(previewEl, {
+            delimiters: [
+                {left: '$$', right: '$$', display: true},
+                {left: '$', right: '$', display: false},
+                {left: '\\(', right: '\\)', display: false},
+                {left: '\\[', right: '\\]', display: true}
+            ],
+            throwOnError: false
+        });
+    }
+}
+
+// ===== AUTO-SAVE DRAFT (localStorage) =====
+const DRAFT_KEY = 'qbank_draft_{{ selected_exam.id if selected_exam else "none" }}';
+let autoSaveTimer = null;
+
+function saveDraftNow() {
+    const form = document.getElementById('addQuestionForm');
+    if (!form) return;
+    const draft = {
+        type: document.getElementById('q_type')?.value || '',
+        prompt: document.getElementById('prompt_input')?.value || '',
+        points: document.getElementById('q_points')?.value || '10',
+        opt0: document.getElementById('opt_0')?.value || '',
+        opt1: document.getElementById('opt_1')?.value || '',
+        opt2: document.getElementById('opt_2')?.value || '',
+        opt3: document.getElementById('opt_3')?.value || '',
+        correct_index: (document.querySelector('input[name="correct_index"]:checked'))?.value || '0',
+        saved_at: new Date().toISOString()
+    };
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    // Show indicator
+    const ind = document.getElementById('auto_save_indicator');
+    if (ind) {
+        ind.textContent = '✓ Draft saved ' + new Date().toLocaleTimeString();
+        ind.classList.remove('text-slate-400');
+        ind.classList.add('text-emerald-600');
+        setTimeout(() => {
+            ind.classList.remove('text-emerald-600');
+            ind.classList.add('text-slate-400');
+        }, 2000);
+    }
+}
+
+function scheduleDraftSave() {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(saveDraftNow, 1200);
+}
+
+function restoreDraft() {
+    try {
+        const raw = localStorage.getItem(DRAFT_KEY);
+        if (!raw) return;
+        const draft = JSON.parse(raw);
+        if (!draft.prompt) return; // nothing useful
+        if (document.getElementById('q_type')) document.getElementById('q_type').value = draft.type || 'MULTIPLE_CHOICE';
+        if (document.getElementById('prompt_input')) document.getElementById('prompt_input').value = draft.prompt || '';
+        if (document.getElementById('q_points')) document.getElementById('q_points').value = draft.points || '10';
+        if (document.getElementById('opt_0')) document.getElementById('opt_0').value = draft.opt0 || '';
+        if (document.getElementById('opt_1')) document.getElementById('opt_1').value = draft.opt1 || '';
+        if (document.getElementById('opt_2')) document.getElementById('opt_2').value = draft.opt2 || '';
+        if (document.getElementById('opt_3')) document.getElementById('opt_3').value = draft.opt3 || '';
+        const idx = parseInt(draft.correct_index || '0');
+        const radio = document.getElementById('correct_' + idx);
+        if (radio) radio.checked = true;
+        toggleOptionFields(draft.type || 'MULTIPLE_CHOICE');
+        updateMathPreview(draft.prompt || '');
+        const ind = document.getElementById('auto_save_indicator');
+        if (ind && draft.saved_at) {
+            const t = new Date(draft.saved_at).toLocaleTimeString();
+            ind.textContent = 'Draft from ' + t + ' — restored';
+            ind.classList.add('text-amber-600');
+        }
+    } catch(e) {}
+}
+
+function clearDraft() {
+    localStorage.removeItem(DRAFT_KEY);
+}
+
+// Attach auto-save events when the add question modal opens
+function openAddQuestionModal() {
+    document.getElementById('addQuestionModal').classList.remove('hidden');
+    // Small delay to let modal render
+    setTimeout(restoreDraft, 50);
+}
+
+// Hook into Add Question form submit to clear draft
+document.addEventListener('DOMContentLoaded', function() {
+    const addForm = document.getElementById('addQuestionForm');
+    if (addForm) {
+        addForm.addEventListener('submit', function() {
+            clearDraft();
+        });
+        // Attach input listeners for auto-save
+        ['prompt_input', 'q_points', 'opt_0', 'opt_1', 'opt_2', 'opt_3', 'q_type'].forEach(function(id) {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('input', scheduleDraftSave);
+                el.addEventListener('change', scheduleDraftSave);
+            }
+        });
+        document.querySelectorAll('input[name="correct_index"]').forEach(function(r) {
+            r.addEventListener('change', scheduleDraftSave);
+        });
+    }
+});
+
+function insertSnippet(snippet) {
+    const textarea = document.getElementById('prompt_input');
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const val = textarea.value;
+    textarea.value = val.substring(0, start) + snippet + val.substring(end);
+    textarea.selectionStart = textarea.selectionEnd = start + snippet.length;
+    textarea.focus();
+    updateMathPreview(textarea.value);
+}
+
+function insertEditSnippet(snippet) {
+    const textarea = document.getElementById('edit_prompt_input');
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const val = textarea.value;
+    textarea.value = val.substring(0, start) + snippet + val.substring(end);
+    textarea.selectionStart = textarea.selectionEnd = start + snippet.length;
+    textarea.focus();
+    updateEditMathPreview(textarea.value);
+}
+
+function openEditQuestionModal(qId, type, prompt, points, optionTexts, optionCorrects, imageUrl) {
+    document.getElementById('editQuestionForm').action = '/teacher/questions/' + qId + '/edit';
+    document.getElementById('edit_q_type').value = type;
+    document.getElementById('edit_prompt_input').value = prompt;
+    document.getElementById('edit_points').value = points;
+    
+    toggleEditOptionFields(type);
+    updateEditMathPreview(prompt);
+
+    const imgContainer = document.getElementById('edit_current_image_container');
+    const imgPreview = document.getElementById('edit_current_image_preview');
+    const removeCheck = document.getElementById('edit_remove_image');
+    if (removeCheck) removeCheck.checked = false;
+
+    if (imageUrl) {
+        imgPreview.src = imageUrl;
+        imgContainer.classList.remove('hidden');
+    } else {
+        imgContainer.classList.add('hidden');
+    }
+
+    document.getElementById('edit_new_image_preview_box').classList.add('hidden');
+    document.getElementById('edit_question_image').value = '';
+
+    for (let i = 0; i < 4; i++) {
+        const textInput = document.getElementById('edit_opt_' + i);
+        const radioInput = document.getElementById('edit_correct_' + i);
+        if (textInput) textInput.value = (optionTexts && optionTexts[i]) ? optionTexts[i] : '';
+        if (radioInput) radioInput.checked = (optionCorrects && optionCorrects[i] === true);
+    }
+
+    document.getElementById('editQuestionModal').classList.remove('hidden');
+}
+</script>
+
+<!-- Prepare New Exam Paper Modal (Question Bank) -->
+<div id="prepareExamModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 border border-slate-200">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-black text-slate-800 flex items-center space-x-2">
+                <i class="fa-solid fa-file-circle-plus text-emerald-600"></i>
+                <span>Prepare New Examination Paper</span>
+            </h3>
+            <button type="button" onclick="document.getElementById('prepareExamModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <form action="/teacher/exams/create" method="POST" class="space-y-4">
+            <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1.5">Preparation Mode</label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <label class="cursor-pointer">
+                        <input type="radio" name="exam_scope" value="separate" checked class="peer sr-only">
+                        <div class="p-3 rounded-xl border-2 border-slate-200 peer-checked:border-indigo-600 peer-checked:bg-indigo-50/70 transition">
+                            <div class="text-xs font-bold text-slate-800 flex items-center space-x-1.5">
+                                <i class="fa-solid fa-user text-indigo-600"></i>
+                                <span>Separate (By My Own)</span>
+                            </div>
+                            <div class="text-[10px] text-slate-500 mt-0.5">Prepare for your own assigned sections only</div>
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="exam_scope" value="departmental" class="peer sr-only">
+                        <div class="p-3 rounded-xl border-2 border-slate-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-50/70 transition">
+                            <div class="text-xs font-bold text-slate-800 flex items-center space-x-1.5">
+                                <i class="fa-solid fa-users text-emerald-600"></i>
+                                <span>Departmental (Collaborate)</span>
+                            </div>
+                            <div class="text-[10px] text-slate-500 mt-0.5">Shared across all sections in this grade &amp; subject</div>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Select Subject Course</label>
+                <select name="course_id" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                    {% for c in courses|default([]) %}
+                    <option value="{{ c.id }}" {% if selected_exam and selected_exam.course_id == c.id %}selected{% endif %}>{{ c.code }} - {{ c.title }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Exam Title</label>
+                <input type="text" name="title" required placeholder="e.g. Biology Term 1 Midterm Exam"
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Instructions / Description</label>
+                <textarea name="description" rows="2" placeholder="General candidate guidelines and rules..."
+                          class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Duration (Mins)</label>
+                    <input type="number" name="duration_minutes" value="60" min="5" max="360" required
+                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Passing Cutoff (%)</label>
+                    <input type="number" name="passing_score" value="50" min="1" max="100" required
+                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+            </div>
+
+            <div class="pt-2 flex justify-end space-x-2">
+                <button type="button" onclick="document.getElementById('prepareExamModal').classList.add('hidden')"
+                        class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-sm font-semibold hover:bg-slate-100 transition">
+                    Cancel
+                </button>
+                <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-md transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-plus text-xs"></i>
+                    <span>Create &amp; Build Questions</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function openPrepareExamModal() {
+    const modal = document.getElementById('prepareExamModal');
+    if (modal) modal.classList.remove('hidden');
+}
+</script>
+{% endblock %}

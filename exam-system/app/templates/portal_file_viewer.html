@@ -1,0 +1,146 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>{{ title }}</title><style>
+  :root {
+    --bg: #FBF8F1;
+    --card: #FFFDF9;
+    --muted: #F3EFE4;
+    --green: #2F6F4E;
+    --green-dark: #22543A;
+    --ochre: #B4691E;
+    --border: #D9D1BE;
+    --text: #2B332D;
+    --subtext: #5B665E;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .topbar {
+    background: var(--green-dark);
+    color: #FFFDF9;
+    padding: 14px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 3px solid var(--ochre);
+  }
+  .topbar a {
+    color: #FFFDF9;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .nav-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .nav-pill {
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: rgba(255,253,249,0.12);
+    border: 1px solid rgba(255,253,249,0.22);
+  }
+  .nav-pill:hover, .nav-pill.active {
+    background: var(--ochre);
+    border-color: var(--ochre);
+  }
+  .container { max-width: 1120px; margin: 24px auto; padding: 0 20px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 18px;
+    box-shadow: 0 2px 6px rgba(43,51,45,0.04);
+  }
+  h1, h2, h3 { margin-top: 0; color: var(--green-dark); }
+  .sub { color: var(--subtext); font-size: 14px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+  .stat-box {
+    background: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .stat-num { font-size: 24px; font-weight: 700; color: var(--green); }
+  .btn {
+    display: inline-block;
+    padding: 9px 16px;
+    border-radius: 8px;
+    border: none;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    text-decoration: none;
+    background: var(--green);
+    color: #FFFDF9;
+  }
+  .btn:hover { background: var(--green-dark); }
+  .btn-ochre { background: var(--ochre); color: #FFFDF9; }
+  .btn-ochre:hover { opacity: 0.92; }
+  .btn-outline {
+    background: var(--card);
+    color: var(--green-dark);
+    border: 1px solid var(--border);
+  }
+  .btn-outline:hover { background: var(--muted); }
+  label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 14px; }
+  input[type="text"], input[type="number"], input[type="date"], input[type="datetime-local"], select, textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #FFFDF9;
+    color: var(--text);
+    font-size: 14px;
+  }
+  textarea { min-height: 150px; resize: vertical; }
+  .alert-ok {
+    background: #E6F2EC;
+    border: 1px solid #9DC7B1;
+    color: var(--green-dark);
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    font-weight: 500;
+  }
+  .alert-err {
+    background: #FDECE8;
+    border: 1px solid #E5A99B;
+    color: #8B261D;
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    font-weight: 500;
+  }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; font-size: 14px; }
+  th { background: var(--muted); color: var(--green-dark); font-weight: 700; }
+  details { border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; background: var(--card); }
+  summary { cursor: pointer; font-weight: 700; color: var(--green-dark); list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--muted); color: var(--green-dark); border: 1px solid var(--border); }
+  .q-box { white-space: pre-wrap; background: var(--muted); padding: 14px; border-radius: 8px; border: 1px solid var(--border); }
+</style></head><body>
+<div class="topbar">
+  <div><a href="{{ back_url }}">&larr; Back</a></div>
+  <div style="display:flex;gap:8px;">
+    <a class="btn btn-ochre" style="padding:6px 12px;font-size:12px;" href="{{ download_url }}">Download</a>
+  </div>
+</div>
+<div class="container">
+  <div class="card">
+    <h1>{{ title }}</h1>
+    <p class="sub">{{ subtitle }}</p>
+    {% if "pdf" in (mime_type or "").lower() %}
+      <iframe src="{{ raw_url }}" style="width:100%;height:620px;border:1px solid var(--border);border-radius:8px;"></iframe>
+    {% elif "image" in (mime_type or "").lower() %}
+      <img src="{{ raw_url }}" alt="{{ title }}" style="max-width:100%;max-height:620px;border:1px solid var(--border);border-radius:8px;">
+    {% else %}
+      <p class="sub">This file format opens via download or external viewer: <strong>{{ title }}</strong>.</p>
+      <a class="btn" href="{{ download_url }}">Download {{ title }}</a>
+    {% endif %}
+  </div>
+</div></body></html>

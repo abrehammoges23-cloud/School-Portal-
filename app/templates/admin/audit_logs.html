@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>System Audit Trail - SmartExam</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+</head>
+<body class="bg-[#eef2f6] text-slate-800 min-h-screen flex flex-col">
+  <!-- Top Emerald Header Bar -->
+  <header class="h-16 bg-[#066d44] text-white px-5 flex items-center justify-between shadow-sm sticky top-0 z-30">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center text-lg">
+        <i class="fa-solid fa-graduation-cap"></i>
+      </div>
+      <span class="text-xl font-bold tracking-tight">School Portal</span>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <div class="text-right leading-tight">
+        <div class="text-sm font-bold text-white">{{ user.full_name or "Moges Bekele" }}</div>
+        <div class="text-[11px] font-bold tracking-wider uppercase text-amber-300">
+          {{ (user.role.value if user.role and user.role.value else (user.role or "SUPER ADMIN"))|replace("_", " ") }} &bull; CENTRAL ADMINISTRATION
+        </div>
+      </div>
+      <a href="/auth/logout" title="Sign out"
+         class="w-9 h-9 rounded-lg bg-[#3b43b7] hover:bg-[#2f3699] text-white flex items-center justify-center transition">
+        <i class="fa-solid fa-arrow-right-from-bracket text-sm"></i>
+      </a>
+    </div>
+  </header>
+
+  <div class="flex flex-1 min-h-[calc(100vh-4rem)]">
+    <!-- Left Dark Navigation Rail -->
+    <aside class="w-14 bg-[#0b1320] text-slate-400 flex flex-col items-center py-4 gap-3 shrink-0">
+      <a href="/admin/dashboard" title="Dashboard"
+         class="w-9 h-9 rounded-lg hover:bg-white/10 hover:text-white flex items-center justify-center transition">
+        <i class="fa-solid fa-building-columns text-sm"></i>
+      </a>
+      <a href="/admin/students" title="Students & Courses"
+         class="w-9 h-9 rounded-lg hover:bg-white/10 hover:text-white flex items-center justify-center transition">
+        <i class="fa-solid fa-palette text-sm"></i>
+      </a>
+      <a href="/admin/exam-management" title="Exam Management"
+         class="w-9 h-9 rounded-lg hover:bg-white/10 hover:text-white flex items-center justify-center transition">
+        <i class="fa-solid fa-gauge text-sm"></i>
+      </a>
+      <a href="/admin/audit-trail" title="System Audit Trail"
+         class="w-9 h-9 rounded-lg bg-blue-600/25 text-blue-400 flex items-center justify-center transition">
+        <i class="fa-solid fa-sliders text-sm"></i>
+      </a>
+      <a href="/admin/announcements" title="Announcements"
+         class="w-9 h-9 rounded-lg hover:bg-white/10 hover:text-white flex items-center justify-center transition">
+        <i class="fa-solid fa-clipboard-list text-sm"></i>
+      </a>
+      <a href="/live-class" title="Live Class"
+         class="w-9 h-9 rounded-lg hover:bg-white/10 hover:text-white flex items-center justify-center transition">
+        <i class="fa-solid fa-video text-sm"></i>
+      </a>
+      <a href="/library" title="Digital Library"
+         class="w-9 h-9 rounded-lg hover:bg-white/10 hover:text-white flex items-center justify-center transition">
+        <i class="fa-solid fa-desktop text-sm"></i>
+      </a>
+      <a href="/supervise" title="Proctoring & Supervision"
+         class="w-9 h-9 rounded-lg hover:bg-white/10 hover:text-white flex items-center justify-center transition">
+        <i class="fa-solid fa-bullhorn text-sm"></i>
+      </a>
+    </aside>
+
+    <!-- Main Content Workspace -->
+    <main class="flex-1 p-6 max-w-6xl mx-auto w-full space-y-5">
+      <!-- Page Title Card -->
+      <section class="bg-white border border-slate-200/90 rounded-2xl px-6 py-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-3">
+            <span class="text-rose-600 text-2xl leading-none">
+              <i class="fa-solid fa-list-ul"></i>
+            </span>
+            <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">System Audit Trail</h1>
+          </div>
+          <p class="text-sm text-slate-500 mt-1.5">
+            Immutable read-only log of system actions performed across Students, Teachers, Standard Admins, and Super Admins ({{ total_count }} total matching entries).
+          </p>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <!-- Single Export Dropdown -->
+          <div class="relative" id="exportDropdownWrapper">
+            <button type="button" id="exportDropdownBtn"
+                    aria-expanded="false" aria-haspopup="true"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#066d44] hover:bg-[#055837] text-white text-sm font-semibold shadow-xs transition cursor-pointer">
+              <i class="fa-solid fa-file-export text-xs"></i>
+              <span>Export</span>
+              <i class="fa-solid fa-chevron-down text-xs ml-0.5"></i>
+            </button>
+
+            <div id="exportDropdownMenu"
+                 class="hidden absolute right-0 mt-2 w-48 rounded-xl bg-white border border-slate-200 shadow-lg py-1.5 z-40">
+              <a href="/admin/audit-logs/export?format=csv&role={{ selected_role }}&action={{ selected_action }}&q={{ search_query }}&date_from={{ date_from }}&date_to={{ date_to }}"
+                 class="flex items-center gap-2.5 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-emerald-50 hover:text-[#066d44] transition">
+                <i class="fa-solid fa-file-csv text-emerald-700 w-4 text-center"></i>
+                <span>Export CSV</span>
+              </a>
+              <a href="/admin/audit-logs/export?format=xlsx&role={{ selected_role }}&action={{ selected_action }}&q={{ search_query }}&date_from={{ date_from }}&date_to={{ date_to }}"
+                 class="flex items-center gap-2.5 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-emerald-50 hover:text-[#066d44] transition">
+                <i class="fa-solid fa-file-excel text-emerald-600 w-4 text-center"></i>
+                <span>Export Excel</span>
+              </a>
+              <a href="/admin/audit-logs/export?format=docx&role={{ selected_role }}&action={{ selected_action }}&q={{ search_query }}&date_from={{ date_from }}&date_to={{ date_to }}"
+                 class="flex items-center gap-2.5 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition">
+                <i class="fa-solid fa-file-word text-blue-600 w-4 text-center"></i>
+                <span>Export Word</span>
+              </a>
+            </div>
+          </div>
+
+          <a href="/admin/dashboard"
+             class="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-800 transition">
+            <span>Back to Dashboard</span>
+            <i class="fa-solid fa-arrow-right text-xs"></i>
+          </a>
+        </div>
+      </section>
+
+      <!-- Read-Only Notice Banner -->
+      <section class="bg-[#fffbeb] border border-[#fde68a] rounded-2xl px-6 py-4 flex items-start gap-3.5">
+        <div class="text-[#d97706] text-lg mt-0.5 shrink-0">
+          <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <div>
+          <div class="text-sm font-bold text-[#78350f]">SUPER_ADMIN Only &mdash; Read-Only</div>
+          <p class="text-xs text-[#92400e] mt-0.5 leading-relaxed">
+            This trail cannot be edited or deleted from this page. It is a faithful, newest-first record of system activity.
+          </p>
+        </div>
+      </section>
+
+      <!-- Filter Panel -->
+      <form method="get" class="bg-white border border-slate-200/90 rounded-2xl px-5 py-4 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">User Role</label>
+          <select name="role" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-[#066d44] focus:outline-none">
+            <option value="">All Roles</option>
+            <option value="STUDENT" {% if selected_role == "STUDENT" %}selected{% endif %}>Student (STU)</option>
+            <option value="TEACHER" {% if selected_role == "TEACHER" %}selected{% endif %}>Teacher (TCH)</option>
+            <option value="STANDARD_ADMIN" {% if selected_role == "STANDARD_ADMIN" %}selected{% endif %}>Standard Admin (ADM)</option>
+            <option value="SUPER_ADMIN" {% if selected_role == "SUPER_ADMIN" %}selected{% endif %}>Super Admin (SUP)</option>
+            <option value="ANON" {% if selected_role == "ANON" %}selected{% endif %}>Anonymous / Unauthenticated</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Activity / Action</label>
+          <select name="action" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-[#066d44] focus:outline-none">
+            <option value="">All Activities</option>
+            {% for act in available_actions %}
+            <option value="{{ act }}" {% if selected_action == act %}selected{% endif %}>{{ act }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">From Date (UTC)</label>
+          <input type="date" name="date_from" value="{{ date_from }}"
+                 class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-[#066d44] focus:outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">To Date (UTC)</label>
+          <input type="date" name="date_to" value="{{ date_to }}"
+                 class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-[#066d44] focus:outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Search Actor / Target / Details</label>
+          <input type="text" name="q" value="{{ search_query }}" placeholder="Name, email, ID, IP..."
+                 class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-[#066d44] focus:outline-none" />
+        </div>
+
+        <div class="flex gap-2">
+          <button type="submit"
+                  class="flex-1 px-3 py-1.5 rounded-lg bg-[#066d44] hover:bg-[#055837] text-white text-xs font-semibold transition cursor-pointer">
+            Filter
+          </button>
+          <a href="/admin/audit-trail"
+             class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition">
+            Reset
+          </a>
+        </div>
+      </form>
+
+      <!-- Audit Log Entries Card -->
+      <section class="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
+            <h2 class="text-base font-bold text-slate-900">Audit Log Entries ({{ logs|length }})</h2>
+          </div>
+          <div class="text-xs font-mono text-slate-500">
+            Ordered by created_at descending &bull; Showing {{ logs|length }} of {{ total_count }}
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-3.5 px-5">TIME<br />(UTC)</th>
+                <th class="py-3.5 px-4">ACTOR</th>
+                <th class="py-3.5 px-4">ROLE</th>
+                <th class="py-3.5 px-4">ACTION</th>
+                <th class="py-3.5 px-4">TARGET<br />TYPE</th>
+                <th class="py-3.5 px-4">TARGET ID</th>
+                <th class="py-3.5 px-4">DETAILS</th>
+                <th class="py-3.5 px-5">IP<br />ADDRESS</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-xs">
+              {% for entry in logs %}
+              {% set raw_role = (entry.actor_role or 'ANON')|string %}
+              {% set clean_role = raw_role.replace('RoleEnum.', '').strip().upper() %}
+              <tr class="hover:bg-slate-50/80 align-top transition-colors">
+                <td class="py-4 px-5 whitespace-nowrap text-slate-600 leading-relaxed">
+                  {% if entry.created_at %}
+                    <div>{{ entry.created_at.strftime("%b %d,") }}</div>
+                    <div class="font-mono text-[11px] text-slate-500">{{ entry.created_at.strftime("%H:%M:%S") }}</div>
+                  {% else %}
+                    -
+                  {% endif %}
+                </td>
+                <td class="py-4 px-4 font-bold text-slate-800 max-w-[140px]">
+                  {{ entry.actor_label or "-" }}
+                </td>
+                <td class="py-4 px-4 whitespace-nowrap">
+                  <span class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-extrabold tracking-wide uppercase
+                    {% if clean_role == 'SUPER_ADMIN' %}bg-[#fef3c7] text-[#92400e]
+                    {% elif clean_role == 'STANDARD_ADMIN' %}bg-amber-100 text-amber-800
+                    {% elif clean_role == 'TEACHER' %}bg-blue-100 text-blue-800
+                    {% elif clean_role == 'STUDENT' %}bg-emerald-100 text-emerald-800
+                    {% else %}bg-slate-100 text-slate-700{% endif %}">
+                    {{ clean_role }}
+                  </span>
+                </td>
+                <td class="py-4 px-4 font-mono text-[11px] font-semibold text-slate-700">
+                  {{ entry.action }}
+                </td>
+                <td class="py-4 px-4 text-slate-600">
+                  {{ entry.target_type or "-" }}
+                </td>
+                <td class="py-4 px-4 font-mono text-[11px] text-slate-600 max-w-[140px] break-all">
+                  {{ entry.target_id or "-" }}
+                </td>
+                <td class="py-4 px-4 text-slate-700 max-w-xs break-words">
+                  {{ entry.details or "-" }}
+                </td>
+                <td class="py-4 px-5 whitespace-nowrap font-mono text-[11px] text-slate-600">
+                  {{ entry.ip_address or "-" }}
+                </td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="8" class="py-10 px-6 text-center text-slate-500 text-sm">
+                  No audit log entries match the selected filters.
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination -->
+        <div class="px-6 py-3.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+          <div>Page <span class="font-bold text-slate-800">{{ page }}</span> of <span class="font-bold text-slate-800">{{ total_pages }}</span></div>
+          <div class="flex gap-2">
+            {% if page > 1 %}
+            <a href="?page={{ page - 1 }}&per_page={{ per_page }}&role={{ selected_role }}&action={{ selected_action }}&q={{ search_query }}&date_from={{ date_from }}&date_to={{ date_to }}"
+               class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 font-semibold text-slate-700">
+              Previous
+            </a>
+            {% endif %}
+            {% if page < total_pages %}
+            <a href="?page={{ page + 1 }}&per_page={{ per_page }}&role={{ selected_role }}&action={{ selected_action }}&q={{ search_query }}&date_from={{ date_from }}&date_to={{ date_to }}"
+               class="px-3 py-1.5 rounded-lg bg-[#066d44] hover:bg-[#055837] font-semibold text-white">
+              Next
+            </a>
+            {% endif %}
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const btn = document.getElementById("exportDropdownBtn");
+      const menu = document.getElementById("exportDropdownMenu");
+      const wrapper = document.getElementById("exportDropdownWrapper");
+
+      if (btn && menu && wrapper) {
+        btn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          const isHidden = menu.classList.toggle("hidden");
+          btn.setAttribute("aria-expanded", String(!isHidden));
+        });
+
+        document.addEventListener("click", function (e) {
+          if (!wrapper.contains(e.target)) {
+            menu.classList.add("hidden");
+            btn.setAttribute("aria-expanded", "false");
+          }
+        });
+
+        document.addEventListener("keydown", function (e) {
+          if (e.key === "Escape") {
+            menu.classList.add("hidden");
+            btn.setAttribute("aria-expanded", "false");
+          }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

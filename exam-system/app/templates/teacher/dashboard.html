@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+
+{% block title %}Teacher Portal - SmartExam{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    {% if show_welcome_banner %}
+    <div class="bg-gradient-to-r from-emerald-700 to-teal-700 text-white p-4 rounded-2xl shadow-sm flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center text-xl">
+                <i class="fa-solid fa-hand-sparkles"></i>
+            </div>
+            <div>
+                <h2 class="font-bold text-base">Welcome to the Examination Management Portal, {{ user.full_name }}!</h2>
+                <p class="text-xs text-emerald-100">Your faculty account is ready. This welcome message will automatically hide after 24 hours.</p>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Top Teacher Header (Assignment button removed from header; placed in left sidebar) -->
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-6 rounded-2xl shadow-sm border border-slate-200 gap-4">
+        <div>
+            <div class="flex flex-wrap items-center gap-3">
+                <h1 class="text-2xl font-black text-slate-800 tracking-tight">Instructor Question &amp; Results Portal</h1>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                    <i class="fa-solid fa-chalkboard-user mr-1"></i>
+                    {% if user.subject %}{{ user.subject }} Instructor{% else %}{{ user.department }} Faculty{% endif %}
+                </span>
+            </div>
+            <p class="text-sm text-slate-500 mt-1">Author exam questions in your Question Bank, mark them ready for Admin launch, run live classes, and review candidate results.</p>
+        </div>
+    </div>
+
+    {% if deleted_msg %}
+    <div class="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 flex items-center space-x-3">
+        <i class="fa-solid fa-trash-can text-amber-600 text-lg"></i>
+        <div>
+            <h4 class="font-bold text-sm">Exam Deleted</h4>
+            <p class="text-xs text-amber-700">Exam "{{ deleted_msg }}" and its associated question records were successfully removed.</p>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if cleared_msg %}
+    <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-900 flex items-center space-x-3">
+        <i class="fa-solid fa-circle-check text-emerald-600 text-lg"></i>
+        <div>
+            <h4 class="font-bold text-sm">Results Cleared</h4>
+            <p class="text-xs text-emerald-700">Student submissions and report entries for exam "{{ cleared_msg }}" have been cleared.</p>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if relaunched_msg %}
+    <div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-300 text-indigo-900 flex items-center space-x-3">
+        <i class="fa-solid fa-rotate-right text-indigo-600 text-lg"></i>
+        <div>
+            <h4 class="font-bold text-sm">Exam Marked for Relaunch</h4>
+            <p class="text-xs text-indigo-700">Exam "{{ relaunched_msg }}" status reset to Ready for Admin Launch.</p>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if announcements %}
+    <div class="bg-white border border-slate-200 p-5 rounded-2xl shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+            <h3 class="font-black text-sm uppercase tracking-wider flex items-center space-x-2 text-teal-800">
+                <i class="fa-solid fa-bullhorn"></i>
+                <span>Institutional Bulletins for Faculty</span>
+            </h3>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {% for a in announcements %}
+            <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs">
+                <div class="flex justify-between items-start mb-1">
+                    <strong class="text-slate-800 font-bold text-sm">{{ a.title }}</strong>
+                    <span class="text-[10px] text-teal-700 uppercase font-mono">{{ a.created_at.strftime('%b %d, %H:%M') }}</span>
+                </div>
+                <div class="text-slate-600 overflow-x-auto">{{ a.message | safe }}</div>
+                <div class="mt-2 text-[10px] text-slate-400">From Administration &bull; {{ a.sender.full_name }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {% for course in courses %}
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col justify-between">
+            <div class="p-6">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <span class="px-2.5 py-1 rounded text-xs font-mono font-bold bg-indigo-100 text-indigo-800">{{ course.code }}</span>
+                        <h3 class="text-lg font-black text-slate-800 mt-2">{{ course.title }}</h3>
+                        <p class="text-xs text-slate-500 mt-1">Subject Scope: <strong class="text-slate-700">{{ user.subject or course.department }}</strong></p>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-xs font-bold text-slate-400 uppercase">Enrolled</span>
+                        <div class="text-xl font-black text-slate-700">{{ course.enrollments|length }} Students</div>
+                    </div>
+                </div>
+
+                <div class="mt-6 space-y-3">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Exam Papers &amp; Question Sets</h4>
+                    {% for exam in course.exams %}
+                    <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-50 transition flex flex-col justify-between gap-3">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <div class="flex items-center space-x-2">
+                                    <span class="font-bold text-slate-800 text-sm">{{ exam.title }}</span>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold
+                                        {% if exam.status.value == 'ACTIVE' %}bg-emerald-100 text-emerald-800 border border-emerald-300 animate-pulse
+                                        {% elif exam.status.value == 'READY_FOR_LAUNCH' %}bg-amber-100 text-amber-800 border border-amber-300
+                                        {% elif exam.status.value == 'SCHEDULED' %}bg-indigo-100 text-indigo-800 border border-indigo-300
+                                        {% elif exam.status.value == 'COMPLETED' %}bg-slate-200 text-slate-700
+                                        {% else %}bg-slate-100 text-slate-600{% endif %}">
+                                        ● {{ exam.status.value.replace('_', ' ') }}
+                                    </span>
+                                </div>
+                                <div class="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-3">
+                                    <span><i class="fa-solid fa-list-check mr-1"></i>{{ exam.questions|length }} Questions</span>
+                                    <span><i class="fa-regular fa-clock mr-1"></i>{{ exam.duration_minutes }} Mins</span>
+                                    <span><i class="fa-solid fa-award mr-1"></i>Pass: {{ exam.passing_score }}%</span>
+                                    <span>Mode: <strong class="text-indigo-600">{{ exam.exam_mode }}</strong></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-200/60 flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center space-x-1.5">
+                                {% if exam.status.value == 'DRAFT' %}
+                                <a href="/teacher/questions?exam_id={{ exam.id }}" class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-xs font-bold border border-indigo-200 transition">
+                                    <i class="fa-solid fa-pen-to-square mr-1"></i>Edit Questions
+                                </a>
+                                <form action="/teacher/exams/{{ exam.id }}/mark-ready" method="POST" class="inline">
+                                    <button type="submit" class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-lg text-xs font-black shadow-sm transition">
+                                        <i class="fa-solid fa-check mr-1"></i>Submit for Admin Launch
+                                    </button>
+                                </form>
+                                {% elif exam.status.value == 'READY_FOR_LAUNCH' %}
+                                <span class="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                                    <i class="fa-solid fa-hourglass-half mr-1"></i>Awaiting Admin Launch
+                                </span>
+                                {% elif exam.status.value in ['ACTIVE', 'COMPLETED'] %}
+                                <a href="/reports?exam_id={{ exam.id }}" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-sm transition">
+                                    <i class="fa-solid fa-chart-simple mr-1"></i>Results
+                                </a>
+                                {% endif %}
+
+                                <a href="/teacher/questions?exam_id={{ exam.id }}" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium transition">
+                                    <i class="fa-solid fa-eye mr-1"></i>Question Bank
+                                </a>
+                            </div>
+
+                            <div class="flex items-center space-x-1.5">
+                                {% if exam.status.value in ['COMPLETED', 'READY_FOR_LAUNCH', 'SCHEDULED'] %}
+                                <form action="/teacher/exams/{{ exam.id }}/relaunch" method="POST" onsubmit="return confirm('Relaunch this exam? This makes it available again for admin launch.');" class="inline">
+                                    <button type="submit" class="px-2 py-1 bg-sky-50 hover:bg-sky-100 text-sky-800 rounded-lg text-xs font-bold border border-sky-300 transition" title="Relaunch exam for a new testing session">
+                                        <i class="fa-solid fa-rotate-right mr-1"></i>Relaunch
+                                    </button>
+                                </form>
+                                {% endif %}
+
+                                {% if exam.sessions|length > 0 %}
+                                <form action="/teacher/exams/{{ exam.id }}/clear-results" method="POST" onsubmit="return confirm('Clear all candidate results and report records for this exam?');" class="inline">
+                                    <button type="submit" class="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-lg text-xs font-bold border border-amber-300 transition" title="Clear student results for this exam">
+                                        <i class="fa-solid fa-broom mr-1"></i>Clear Results
+                                    </button>
+                                </form>
+                                {% endif %}
+
+                                <form action="/teacher/exams/{{ exam.id }}/delete" method="POST" onsubmit="return confirm('Permanently delete exam: {{ exam.title }}? This cannot be undone.');" class="inline">
+                                    <button type="submit" class="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-bold border border-red-200 transition" title="Delete this examination paper">
+                                        <i class="fa-solid fa-trash-can mr-1"></i>Delete
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    {% else %}
+                    <p class="text-xs text-slate-400 italic">No exams created yet. Click "Prepare New Exam Paper" above.</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="p-4 bg-slate-50 border-t border-slate-100 flex justify-between items-center text-xs">
+                <a href="/live-class" class="text-teal-700 hover:text-teal-900 font-bold flex items-center space-x-1">
+                    <i class="fa-solid fa-chalkboard"></i>
+                    <span>Online Class</span>
+                </a>
+                <a href="/teacher/questions" class="text-indigo-600 hover:text-indigo-800 font-bold flex items-center space-x-1">
+                    <i class="fa-solid fa-database"></i>
+                    <span>Question Bank</span>
+                </a>
+                <a href="/teacher/grading" class="text-emerald-600 hover:text-emerald-800 font-bold flex items-center space-x-1">
+                    <i class="fa-solid fa-signature"></i>
+                    <span>Grading Desk</span>
+                </a>
+                <a href="/reports" class="text-slate-600 hover:text-slate-900 font-semibold flex items-center space-x-1">
+                    <i class="fa-solid fa-table"></i>
+                    <span>Candidate Scores</span>
+                </a>
+            </div>
+        </div>
+        {% else %}
+        <div class="col-span-2 p-8 text-center bg-white rounded-2xl border border-slate-200 text-slate-500">
+            You do not currently have any assigned subjects. Contact the Main Admin to assign your subject.
+        </div>
+        {% endfor %}
+    </div>
+
+</div>
+{% endblock %}

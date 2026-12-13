@@ -1,0 +1,381 @@
+{% extends "base.html" %}
+
+{% block title %}Grading Desk - SmartExam{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Header & Exam Selector -->
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-6 rounded-2xl shadow-sm border border-slate-200 gap-4">
+        <div class="flex items-center space-x-3">
+            <div class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-2xl shadow-inner">
+                <i class="fa-solid fa-graduation-cap"></i>
+            </div>
+            <div>
+                <h1 class="text-2xl font-black text-slate-800 tracking-tight">Manual Evaluation Desk</h1>
+                <p class="text-xs text-slate-500 mt-0.5">
+                    Grade candidate essay and short-answer submissions once. Click a student to reveal their answers and award score.
+                </p>
+            </div>
+        </div>
+
+        <form method="GET" action="/teacher/grading" class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+            <label for="exam_id" class="text-xs font-bold text-slate-500 uppercase">Select Exam:</label>
+            <select id="exam_id" name="exam_id" onchange="this.form.submit()"
+                    class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold bg-white focus:ring-2 focus:ring-indigo-500 outline-none flex-1 sm:flex-initial">
+                {% for e in exams %}
+                <option value="{{ e.id }}" {% if selected_exam and e.id == selected_exam.id %}selected{% endif %}>
+                    {{ e.course.code }}: {{ e.title }}
+                </option>
+                {% endfor %}
+            </select>
+            {% if selected_exam %}
+            <div class="flex items-center space-x-2">
+                <span class="text-xs font-bold px-3 py-1.5 rounded-xl
+                    {% if pending_count %}bg-amber-100 text-amber-800 border border-amber-300 animate-pulse{% else %}bg-slate-100 text-slate-600 border border-slate-200{% endif %}">
+                    {{ pending_count }} Pending
+                </span>
+                <span class="text-xs font-bold px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-300">
+                    {{ approved_count }} Approved
+                </span>
+            </div>
+            {% endif %}
+        </form>
+    </div>
+
+    <!-- Success Banner when a student is approved -->
+    {% if approved_student %}
+    <div class="bg-emerald-50 border border-emerald-300 text-emerald-900 p-4 rounded-2xl flex items-center space-x-3 shadow-sm">
+        <i class="fa-solid fa-circle-check text-emerald-600 text-2xl"></i>
+        <div>
+            <h4 class="font-bold text-sm">Score Evaluated & Approved!</h4>
+            <p class="text-xs text-emerald-700">
+                Evaluation for <strong>{{ approved_student }}</strong> has been permanently finalized and approved. Scores can only be awarded once and are now locked.
+            </p>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if not exams %}
+    <div class="bg-white p-12 rounded-2xl border border-slate-200 text-center text-slate-400">
+        <i class="fa-solid fa-folder-open text-4xl mb-3 text-slate-300"></i>
+        <p class="font-medium text-slate-600">No exams configured in your assigned courses yet.</p>
+    </div>
+    {% elif not rows %}
+    <div class="bg-white p-12 rounded-2xl border border-slate-200 text-center text-slate-400">
+        <i class="fa-solid fa-circle-check text-4xl mb-3 text-emerald-400"></i>
+        <p class="font-semibold text-slate-700">No student essay or short-answer submissions awaiting evaluation.</p>
+        <p class="text-xs text-slate-400 mt-1">This list only populates when students have handed in written responses for this exam.</p>
+    </div>
+    {% else %}
+
+    <!-- Candidate List Roster (Requirement 6: Answers hidden by default, click name to view) -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/60">
+            <div>
+                <h3 class="font-bold text-slate-800 text-base flex items-center space-x-2">
+                    <i class="fa-solid fa-users-viewfinder text-indigo-600"></i>
+                    <span>Submitted Essay & Short-Answer Candidate List</span>
+                </h3>
+                <p class="text-xs text-slate-500 mt-0.5">
+                    Found <strong>{{ rows|length }}</strong> candidates with written responses. Click any student's name to view their answers and award score.
+                </p>
+            </div>
+        </div>
+
+        <div class="divide-y divide-slate-100">
+            {% for row in rows %}
+            {% set sess = row.session %}
+            <div class="hover:bg-slate-50/80 transition p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                
+                <!-- Student Identity (Click Name to Reveal Answers) -->
+                <div class="flex items-center space-x-4 cursor-pointer" onclick="toggleStudentAnswerView('{{ sess.id }}')">
+                    <div class="w-11 h-11 rounded-2xl flex items-center justify-center font-black text-sm shadow-sm
+                        {% if row.is_approved %}bg-emerald-100 text-emerald-800 border border-emerald-300{% else %}bg-amber-100 text-amber-800 border border-amber-300{% endif %}">
+                        {{ sess.student.full_name[:2].upper() }}
+                    </div>
+                    <div>
+                        <!-- Clickable Student Name -->
+                        <button type="button" class="text-left font-black text-slate-800 text-base hover:text-indigo-600 transition flex items-center space-x-2">
+                            <span>{{ sess.student.full_name }}</span>
+                            {% if row.is_approved %}
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center space-x-1 shadow-sm">
+                                <i class="fa-solid fa-circle-check text-emerald-600"></i>
+                                <span>Approved</span>
+                            </span>
+                            {% else %}
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300 flex items-center space-x-1">
+                                <i class="fa-solid fa-clock text-amber-600"></i>
+                                <span>Unapproved</span>
+                            </span>
+                            {% endif %}
+                            <i class="fa-solid fa-chevron-down text-xs text-slate-400 transform transition-transform" id="arrow-{{ sess.id }}"></i>
+                        </button>
+                        <div class="text-xs text-slate-500 font-mono flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                            <span class="font-bold text-indigo-700">ID: {{ sess.student.student_id_number or sess.student.email }}</span>
+                            <span>&bull;</span>
+                            <span>{{ sess.student.grade_level or 'Grade 11' }}</span>
+                            {% if sess.student.department %}
+                            <span>&bull;</span>
+                            <span>{{ sess.student.department }}</span>
+                            {% endif %}
+                            <span>&bull;</span>
+                            <span class="text-slate-400 font-normal">
+                                Submitted: {{ sess.submitted_at.strftime('%Y-%m-%d %H:%M') if sess.submitted_at else 'In Progress' }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Status & Action Button -->
+                <div class="flex items-center space-x-3 self-end md:self-center">
+                    {% if row.is_approved %}
+                    <span class="px-3 py-1.5 rounded-xl font-bold text-xs bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center space-x-1.5">
+                        <i class="fa-solid fa-lock text-emerald-600"></i>
+                        <span>Score Approved: {{ sess.total_score }}% ({{ 'Passed' if sess.is_passed else 'Failed' }})</span>
+                    </span>
+                    <button type="button" onclick="toggleStudentAnswerView('{{ sess.id }}')"
+                            class="px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-bold text-xs transition flex items-center space-x-1.5 shadow-sm">
+                        <i class="fa-solid fa-eye text-xs"></i>
+                        <span>View Graded Response</span>
+                    </button>
+                    {% else %}
+                    <span class="px-3 py-1.5 rounded-xl font-bold text-xs bg-amber-100 text-amber-800 border border-amber-300 flex items-center space-x-1.5">
+                        <i class="fa-solid fa-hourglass-half"></i>
+                        <span>Pending Evaluation</span>
+                    </span>
+                    <button type="button" onclick="toggleStudentAnswerView('{{ sess.id }}')"
+                            class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center space-x-1.5">
+                        <i class="fa-solid fa-pen-to-square text-xs"></i>
+                        <span>Review & Award Score</span>
+                    </button>
+                    {% endif %}
+                </div>
+
+            </div>
+
+            <!-- HIDDEN Student Answers View (Revealed when clicked) -->
+            <div id="answers-panel-{{ sess.id }}" class="hidden bg-slate-50/70 border-t border-slate-200 p-6 space-y-6">
+                
+                <div class="flex justify-between items-center pb-3 border-b border-slate-200">
+                    <div>
+                        <h4 class="font-black text-slate-800 text-sm flex items-center space-x-2">
+                            <i class="fa-solid fa-file-lines text-indigo-600"></i>
+                            <span>{{ sess.student.full_name }}'s Written Responses</span>
+                        </h4>
+                        <p class="text-xs text-slate-500 mt-0.5">
+                            Exam: <strong>{{ selected_exam.title }}</strong> &bull; Total Written Questions: <strong>{{ row.entries|length }}</strong>
+                        </p>
+                    </div>
+
+                    <button type="button" onclick="toggleStudentAnswerView('{{ sess.id }}')"
+                            class="text-xs text-slate-400 hover:text-slate-600 flex items-center space-x-1">
+                        <span>Hide View</span>
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <form method="POST" action="/teacher/grading/{{ sess.id }}" class="space-y-6">
+                    <div class="space-y-6">
+                        {% for q, a in row.entries %}
+                        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                            <!-- Question Meta -->
+                            <div class="flex justify-between items-start">
+                                <div class="flex items-center space-x-2">
+                                    <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-mono font-black text-xs border border-indigo-200">
+                                        Question {{ q.order_index }}
+                                    </span>
+                                    <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-600 uppercase">
+                                        {{ q.type.value.replace('_', ' ') }}
+                                    </span>
+                                </div>
+                                <span class="text-xs font-mono font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">
+                                    Maximum: {{ '%g' % q.points }} Points
+                                </span>
+                            </div>
+
+                            <!-- Question Prompt -->
+                            <div class="text-base font-semibold text-slate-800 leading-relaxed katex-render-target">
+                                {{ q.prompt }}
+                            </div>
+
+                            <!-- Question Image / Diagram (if attached) -->
+                            {% if q.image_url %}
+                            <div class="p-2 bg-slate-50 rounded-xl border border-slate-200 max-w-md">
+                                <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center space-x-1">
+                                    <i class="fa-regular fa-image text-indigo-500"></i>
+                                    <span>Attached Reference Diagram:</span>
+                                </div>
+                                <img src="{{ q.image_url }}" alt="Question Reference Diagram" 
+                                     class="max-h-56 rounded-lg object-contain mx-auto border border-slate-300 shadow-sm">
+                            </div>
+                            {% endif %}
+
+                            <!-- Student's Written Response Display -->
+                            <div class="space-y-1.5">
+                                <div class="flex justify-between items-center text-xs font-bold text-slate-500 uppercase">
+                                    <span class="flex items-center space-x-1.5 text-indigo-900">
+                                        <i class="fa-solid fa-align-left text-indigo-600"></i>
+                                        <span>Candidate's Submitted Answer:</span>
+                                    </span>
+                                    <span class="font-mono text-slate-400 font-normal">
+                                        Last Updated: {{ a.updated_at.strftime('%H:%M:%S') if a.updated_at else '—' }}
+                                    </span>
+                                </div>
+                                <div class="whitespace-pre-wrap text-sm bg-slate-50 border border-slate-200 rounded-xl p-4 text-slate-800 font-sans leading-relaxed shadow-inner font-medium">
+                                    {{ a.text_response or 'No written answer submitted.' }}
+                                </div>
+                            </div>
+
+                            <!-- Scoring Input (Requirement 4: Score once only, disabled if already approved) -->
+                            <div class="p-4 bg-indigo-50/40 rounded-xl border border-indigo-100">
+                                {% if row.is_approved %}
+                                <!-- Locked Score Display -->
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center space-x-2">
+                                        <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+                                            <i class="fa-solid fa-lock"></i>
+                                        </div>
+                                        <div>
+                                            <div class="text-xs font-bold text-slate-500 uppercase tracking-wider">Awarded Score (Finalized):</div>
+                                            <div class="text-lg font-black font-mono text-emerald-800">
+                                                {{ '%g' % a.points_awarded if a.points_awarded is not none else '0' }} / {{ '%g' % q.points }} Points
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-3 py-1 rounded-full border border-emerald-300">
+                                        <i class="fa-solid fa-check mr-1"></i>Graded Once & Approved
+                                    </span>
+                                </div>
+                                {% else %}
+                                <!-- Active Score Input with Quick Presets -->
+                                <div class="space-y-3">
+                                    <div class="flex flex-wrap justify-between items-center">
+                                        <label class="block text-xs font-black uppercase text-slate-700 tracking-wider">
+                                            <i class="fa-solid fa-star text-amber-500 mr-1"></i>Awarded Score (0 – {{ '%g' % q.points }}):
+                                        </label>
+                                        <div class="text-[11px] text-indigo-600 font-bold">
+                                            Quick Presets:
+                                        </div>
+                                    </div>
+
+                                    <!-- Quick Presets -->
+                                    <div class="flex flex-wrap gap-2 text-xs">
+                                        <button type="button" onclick="applyPreset('{{ a.id }}', {{ q.points }}, 1.0)"
+                                                class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 hover:text-emerald-700 border border-slate-300 font-bold transition">
+                                            100% ({{ '%g' % q.points }} pts)
+                                        </button>
+                                        <button type="button" onclick="applyPreset('{{ a.id }}', {{ q.points }}, 0.8)"
+                                                class="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 hover:text-blue-700 border border-slate-300 font-bold transition">
+                                            80% ({{ '%g' % (q.points * 0.8) }} pts)
+                                        </button>
+                                        <button type="button" onclick="applyPreset('{{ a.id }}', {{ q.points }}, 0.6)"
+                                                class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 hover:text-amber-700 border border-slate-300 font-bold transition">
+                                            60% ({{ '%g' % (q.points * 0.6) }} pts)
+                                        </button>
+                                        <button type="button" onclick="applyPreset('{{ a.id }}', {{ q.points }}, 0.3)"
+                                                class="px-2.5 py-1 rounded-lg bg-white hover:bg-orange-50 hover:text-orange-700 border border-slate-300 font-bold transition">
+                                            30% ({{ '%g' % (q.points * 0.3) }} pts)
+                                        </button>
+                                        <button type="button" onclick="applyPreset('{{ a.id }}', {{ q.points }}, 0.0)"
+                                                class="px-2.5 py-1 rounded-lg bg-white hover:bg-red-50 hover:text-red-700 border border-slate-300 font-bold transition">
+                                            0 pts
+                                        </button>
+                                    </div>
+
+                                    <div class="max-w-xs relative">
+                                        <input type="number" id="input_points_{{ a.id }}" name="points_{{ a.id }}" 
+                                               min="0" max="{{ q.points }}" step="0.5" required
+                                               value="{{ '%g' % a.points_awarded if a.points_awarded is not none else '' }}"
+                                               placeholder="Enter score 0 - {{ '%g' % q.points }}"
+                                               class="w-full border-2 border-indigo-200 focus:border-indigo-600 rounded-xl px-4 py-2.5 text-base font-black font-mono text-indigo-900 bg-white outline-none transition">
+                                        <span class="absolute right-4 top-3 text-xs text-slate-400 font-mono font-bold">/ {{ '%g' % q.points }}</span>
+                                    </div>
+                                </div>
+                                {% endif %}
+                            </div>
+
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <!-- Action Footer -->
+                    <div class="flex justify-between items-center pt-4 border-t border-slate-200">
+                        <div class="text-xs text-slate-500">
+                            {% if row.is_approved %}
+                            <i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i>
+                            Evaluation is permanently approved. Re-scoring is disabled.
+                            {% else %}
+                            <i class="fa-solid fa-triangle-exclamation text-amber-500 mr-1"></i>
+                            Note: Once approved, the score cannot be awarded again.
+                            {% endif %}
+                        </div>
+
+                        <div class="flex items-center space-x-3">
+                            <button type="button" onclick="toggleStudentAnswerView('{{ sess.id }}')"
+                                    class="px-4 py-2 border border-slate-300 text-slate-700 rounded-xl text-xs font-bold hover:bg-slate-100 transition">
+                                Close
+                            </button>
+                            {% if not row.is_approved %}
+                            <button type="submit" name="action" value="finalize"
+                                    onclick="return confirm('Approve score for {{ sess.student.full_name }}? Note: Scores can only be awarded once and will be locked.');"
+                                    class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl shadow-md transition flex items-center space-x-2">
+                                <i class="fa-solid fa-check"></i>
+                                <span>Approve Score</span>
+                            </button>
+                            {% endif %}
+                        </div>
+                    </div>
+                </form>
+
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+
+<script>
+function toggleStudentAnswerView(sessionId) {
+    const panel = document.getElementById('answers-panel-' + sessionId);
+    const arrow = document.getElementById('arrow-' + sessionId);
+    if (panel) {
+        if (panel.classList.contains('hidden')) {
+            panel.classList.remove('hidden');
+            if (arrow) arrow.classList.add('rotate-180');
+        } else {
+            panel.classList.add('hidden');
+            if (arrow) arrow.classList.remove('rotate-180');
+        }
+    }
+}
+
+function applyPreset(answerId, maxPoints, multiplier) {
+    const calculated = Math.round(maxPoints * multiplier * 10) / 10;
+    const input = document.getElementById('input_points_' + answerId);
+    if (input) {
+        input.value = calculated;
+        input.classList.add('ring-2', 'ring-emerald-400');
+        setTimeout(() => input.classList.remove('ring-2', 'ring-emerald-400'), 800);
+    }
+}
+
+// Render KaTeX Math in Prompts
+document.addEventListener("DOMContentLoaded", () => {
+    if (typeof renderMathInElement === 'function') {
+        document.querySelectorAll('.katex-render-target').forEach(el => {
+            renderMathInElement(el, {
+                delimiters: [
+                    {left: '$$', right: '$$', display: true},
+                    {left: '$', right: '$', display: false},
+                    {left: '\\(', right: '\\)', display: false},
+                    {left: '\\[', right: '\\]', display: true}
+                ],
+                throwOnError: false
+            });
+        });
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}SmartExam - School Portal{% endblock %}</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="/static/js/appearance.js"></script>
+    
+    <!-- KaTeX Math & Chemical Formulas (Milestone 4) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/mhchem.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+    <!-- Chart.js for Advanced Analytics (Milestone 5) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        [x-cloak] { display: none !important; }
+        .katex-display { margin: 0.5em 0 !important; }
+
+        @keyframes qaFloat {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-2px); }
+        }
+        .qa-icon-anim {
+            animation: qaFloat 3s ease-in-out infinite;
+        }
+        .qa-link:hover .qa-icon-anim {
+            animation: none;
+            transform: scale(1.18) rotate(-4deg);
+        }
+    </style>
+    {% block head %}{% endblock %}
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans"
+      data-server-theme="{{ user.preferred_theme if user and user.preferred_theme else '' }}"
+      data-server-layout="{{ user.preferred_layout if user and user.preferred_layout else '' }}">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-[#005184] text-white shadow-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <!-- Brand / Logo -->
+                <div class="flex items-center space-x-3">
+                    <a href="/" class="flex items-center space-x-2 text-lg sm:text-xl font-bold tracking-tight text-white hover:text-indigo-200 transition">
+                        <i class="fa-solid fa-graduation-cap text-indigo-400 text-2xl"></i>
+                        <span>School Portal</span>
+                    </a>
+                </div>
+
+                <!-- Role and User Badge -->
+                {% if user %}
+                <div class="flex items-center space-x-3">
+                    <div class="flex items-center space-x-2.5">
+                        <div class="text-right">
+                            <div class="text-xs font-semibold text-white">{{ user.full_name }}</div>
+                            <div class="text-[10px] uppercase tracking-wider font-bold 
+                                {% if user.role.value == 'SUPER_ADMIN' %}text-amber-400
+                                {% elif user.role.value == 'STANDARD_ADMIN' %}text-sky-300
+                                {% elif user.role.value == 'TEACHER' %}text-emerald-300
+                                {% else %}text-slate-300{% endif %}">
+                                {{ user.role.value.replace('_', ' ') }}
+                                {% if user.department %}• {{ user.department }}{% endif %}
+                            </div>
+                        </div>
+                        <a href="/auth/logout" title="Sign Out" class="p-2 rounded-lg bg-indigo-800 hover:bg-red-600 transition text-white text-xs">
+                            <i class="fa-solid fa-right-from-bracket"></i>
+                        </a>
+                    </div>
+                </div>
+                {% else %}
+                <div>
+                    <a href="/auth/login" class="text-sm bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-4 py-2 rounded-lg transition shadow">
+                        Sign In
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex w-full">
+        {% if user %}
+        <aside id="quickAccessRail" aria-label="Quick Access" data-expanded="false"
+               class="w-14 sm:w-16 shrink-0 bg-slate-900 text-slate-300 border-r border-slate-800 flex flex-col py-4 space-y-2 select-none z-30 transition-all duration-200">
+            <button type="button" id="qaToggleBtn" onclick="toggleQuickAccessRail(event)"
+                    title="Expand / Collapse Quick Access" aria-label="Expand or collapse Quick Access"
+                    class="mx-auto w-10 h-10 rounded-xl flex items-center justify-center text-cyan-300 hover:bg-slate-800 transition shrink-0">
+                <i class="fa-solid fa-school text-base qa-icon-anim text-cyan-400"></i>
+            </button>
+
+            <button type="button" id="qaAppearanceBtn" onclick="openAppearanceModal(event)"
+                    title="Appearance Mode" aria-label="Appearance Mode"
+                    class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-cyan-500/20 hover:text-white transition">
+                <i class="fa-solid fa-palette text-sm w-6 text-center shrink-0 qa-icon-anim text-cyan-300"></i>
+                <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Appearance Mode</span>
+            </button>
+
+            {% if user.role.value in ['SUPER_ADMIN', 'STANDARD_ADMIN'] %}
+                <a href="/admin/dashboard" title="Dashboard" aria-label="Dashboard" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-sky-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-gauge text-sm w-6 text-center shrink-0 qa-icon-anim text-sky-400"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Dashboard</span>
+                </a>
+                <a href="/admin/exam-management" title="Exam Management" aria-label="Exam Management" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-indigo-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-sliders text-sm w-6 text-center shrink-0 qa-icon-anim text-indigo-400" style="animation-delay:0.2s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Exam Management</span>
+                </a>
+                <a href="/admin/roster" title="Roster" aria-label="Roster" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-cyan-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-clipboard-list text-sm w-6 text-center shrink-0 qa-icon-anim text-cyan-400" style="animation-delay:0.3s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Roster</span>
+                </a>
+                <a href="/supervise" title="Supervise Live Exams" aria-label="Supervise Live Exams" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-rose-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-video text-sm w-6 text-center shrink-0 qa-icon-anim text-rose-400" style="animation-delay:0.4s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Supervise Live Exams</span>
+                </a>
+                <a href="/live-class" title="Online Class" aria-label="Online Class" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-teal-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-chalkboard text-sm w-6 text-center shrink-0 qa-icon-anim text-teal-400" style="animation-delay:0.5s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Online Class</span>
+                </a>
+                <a href="/admin/lesson-plans" title="Lesson Plans" aria-label="Lesson Plans" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-violet-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-calendar-check text-sm w-6 text-center shrink-0 qa-icon-anim text-violet-400" style="animation-delay:0.55s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Lesson Plans</span>
+                </a>
+                <a href="/admin/announcements" title="Announcements & Bulletins" aria-label="Announcements & Bulletins" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-blue-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-bullhorn text-sm w-6 text-center shrink-0 qa-icon-anim text-blue-400" style="animation-delay:0.6s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Announcements</span>
+                </a>
+                <a href="/reports" title="Results & Reports" aria-label="Results & Reports" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-emerald-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-chart-column text-sm w-6 text-center shrink-0 qa-icon-anim text-emerald-400" style="animation-delay:0.8s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Results &amp; Reports</span>
+                </a>
+                <a href="/analytics" title="Analytics" aria-label="Analytics" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-amber-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-chart-pie text-sm w-6 text-center shrink-0 qa-icon-anim text-amber-400" style="animation-delay:1.0s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Analytics</span>
+                </a>
+                <a href="/admin/students" title="Student Master DB" aria-label="Student Master DB" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-teal-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-user-graduate text-sm w-6 text-center shrink-0 qa-icon-anim text-teal-400" style="animation-delay:1.2s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Students</span>
+                </a>
+                <a href="/admin/faculty" title="Faculty Directory" aria-label="Faculty Directory" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-purple-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-chalkboard-user text-sm w-6 text-center shrink-0 qa-icon-anim text-purple-400" style="animation-delay:1.4s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Faculty</span>
+                </a>
+                <a href="/messages" title="Chat" aria-label="Chat" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-fuchsia-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-comments text-sm w-6 text-center shrink-0 qa-icon-anim text-fuchsia-400" style="animation-delay:1.6s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Chat</span>
+                </a>
+                {% if user.role.value == 'SUPER_ADMIN' %}
+                <a href="/admin/privileges" title="Assign Privileges" aria-label="Assign Privileges" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center text-amber-400 hover:bg-amber-500/20 hover:text-amber-300 transition">
+                    <i class="fa-solid fa-user-shield text-sm w-6 text-center shrink-0 qa-icon-anim text-yellow-400" style="animation-delay:1.8s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Privileges</span>
+                </a>
+                <a href="/admin/audit-logs" title="Audit Trail" aria-label="Audit Trail" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center text-sky-400 hover:bg-sky-500/20 hover:text-sky-300 transition">
+                    <i class="fa-solid fa-shield-halved text-sm w-6 text-center shrink-0 qa-icon-anim text-orange-400" style="animation-delay:2.0s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Audit Trail</span>
+                </a>
+                {% endif %}
+                <a href="/admin/about" title="About Us" aria-label="About Us" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-lime-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-circle-info text-sm w-6 text-center shrink-0 qa-icon-anim text-lime-400" style="animation-delay:2.2s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">About Us</span>
+                </a>
+
+                <div class="pt-2 mt-auto border-t border-slate-800 flex flex-col space-y-2 px-1">
+                    <button type="button" onclick="if(typeof openAdminSettingsModal === 'function') { openAdminSettingsModal(); } else { window.location.href='/admin/dashboard?settings=1'; }"
+                            title="Admin Account Settings" aria-label="Admin Account Settings"
+                            class="qa-link w-10 h-10 rounded-xl flex items-center justify-center text-amber-400 hover:bg-slate-800 transition">
+                        <i class="fa-solid fa-user-gear text-sm w-6 text-center shrink-0 qa-icon-anim text-amber-300"></i>
+                        <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Settings</span>
+                    </button>
+                </div>
+
+            {% elif user.role.value == 'TEACHER' %}
+                <a href="/teacher/dashboard" title="Classes & Exams" aria-label="Classes & Exams" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-indigo-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-chalkboard-user text-sm w-6 text-center shrink-0 qa-icon-anim text-indigo-400"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Classes &amp; Exams</span>
+                </a>
+                <a href="/teacher/assignments" title="Assignment" aria-label="Assignment" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-emerald-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-file-pen text-sm w-6 text-center shrink-0 qa-icon-anim text-emerald-400" style="animation-delay:0.1s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Assignment</span>
+                </a>
+                <a href="/live-class" title="Online Class" aria-label="Online Class" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-teal-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-chalkboard text-sm w-6 text-center shrink-0 qa-icon-anim text-teal-400" style="animation-delay:0.15s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Online Class</span>
+                </a>
+                <a href="/teacher/lesson-plans" title="Lesson Plans" aria-label="Lesson Plans" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-violet-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-calendar-check text-sm w-6 text-center shrink-0 qa-icon-anim text-violet-400" style="animation-delay:0.2s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Lesson Plans</span>
+                </a>
+                <a href="/teacher/questions" title="Question Bank" aria-label="Question Bank" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-blue-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-database text-sm w-6 text-center shrink-0 qa-icon-anim text-blue-400" style="animation-delay:0.25s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Question Bank</span>
+                </a>
+                <a href="/teacher/roster" title="Roster" aria-label="Roster" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-sky-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-clipboard-list text-sm w-6 text-center shrink-0 qa-icon-anim text-sky-400" style="animation-delay:0.38s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Roster</span>
+                </a>
+                <a href="/teacher/grading" title="Grade Submissions" aria-label="Grade Submissions" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-emerald-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-check-double text-sm w-6 text-center shrink-0 qa-icon-anim text-emerald-400" style="animation-delay:0.5s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Grade Submissions</span>
+                </a>
+                <a href="/teacher/library" title="Course Library" aria-label="Course Library" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-cyan-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-book-bookmark text-sm w-6 text-center shrink-0 qa-icon-anim text-cyan-400" style="animation-delay:0.75s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Course Library</span>
+                </a>
+                <a href="/reports" title="Results & Reports" aria-label="Results & Reports" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-amber-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-chart-column text-sm w-6 text-center shrink-0 qa-icon-anim text-amber-400" style="animation-delay:1.0s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Results &amp; Reports</span>
+                </a>
+                <a href="/analytics" title="Analytics" aria-label="Analytics" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-purple-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-chart-pie text-sm w-6 text-center shrink-0 qa-icon-anim text-purple-400" style="animation-delay:1.25s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Analytics</span>
+                </a>
+                <a href="/messages" title="Chat" aria-label="Chat" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-fuchsia-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-comments text-sm w-6 text-center shrink-0 qa-icon-anim text-fuchsia-400" style="animation-delay:1.5s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Chat</span>
+                </a>
+                <a href="/admin/about" title="About Us" aria-label="About Us" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-lime-500/20 hover:text-white transition mt-auto">
+                    <i class="fa-solid fa-circle-info text-sm w-6 text-center shrink-0 qa-icon-anim text-lime-400" style="animation-delay:1.75s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">About Us</span>
+                </a>
+
+            {% elif user.role.value == 'STUDENT' %}
+                <a href="/student/dashboard?view=exams" title="My Exam" aria-label="My Exam" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-indigo-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-pen-nib text-sm w-6 text-center shrink-0 qa-icon-anim text-indigo-400"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">My Exam</span>
+                </a>
+                <a href="/student/assignments" title="Assignments" aria-label="Assignments" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-emerald-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-file-pen text-sm w-6 text-center shrink-0 qa-icon-anim text-emerald-400" style="animation-delay:0.1s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Assignments</span>
+                </a>
+                <a href="/live-class" title="Online Class" aria-label="Online Class" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-teal-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-chalkboard text-sm w-6 text-center shrink-0 qa-icon-anim text-teal-400" style="animation-delay:0.2s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Online Class</span>
+                </a>
+                <a href="/student/dashboard?view=results" title="My Exam Results" aria-label="My Exam Results" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-emerald-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-check-double text-sm w-6 text-center shrink-0 qa-icon-anim text-emerald-400" style="animation-delay:0.3s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">My Exam Results</span>
+                </a>
+                <a href="/messages" title="Chat" aria-label="Chat" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-amber-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-comments text-sm w-6 text-center shrink-0 qa-icon-anim text-amber-400" style="animation-delay:0.6s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Chat</span>
+                </a>
+                <a href="/student/dashboard?view=library" title="Course Library & Study Textbooks" aria-label="Course Library & Study Textbooks" class="qa-link w-10 h-10 rounded-xl flex items-center justify-center hover:bg-blue-500/20 hover:text-white transition">
+                    <i class="fa-solid fa-book-bookmark text-sm w-6 text-center shrink-0 qa-icon-anim text-blue-400" style="animation-delay:0.9s"></i>
+                    <span class="qa-label hidden ml-3 text-xs font-semibold whitespace-nowrap">Course Library</span>
+                </a>
+            {% endif %}
+        </aside>
+        {% endif %}
+
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <!-- Appearance Mode Modal -->
+    <div id="appearanceModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4">
+        <div class="bg-white text-slate-800 rounded-2xl shadow-xl border border-slate-200 w-full max-w-md p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2 font-bold text-base">
+                    <i class="fa-solid fa-palette text-sky-600"></i>
+                    <span>Appearance Mode</span>
+                </div>
+                <button type="button" onclick="closeAppearanceModal()" class="text-slate-400 hover:text-slate-700">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Color &amp; Icon Theme</div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" data-appr-theme="default" onclick="setAppearanceTheme('default')"
+                            class="appr-t-btn border border-slate-200 rounded-xl p-2.5 text-left text-xs font-semibold hover:border-sky-500">
+                        <span class="inline-block w-3 h-3 rounded-full bg-[#005184] mr-1.5"></span>Portal Blue
+                    </button>
+                    <button type="button" data-appr-theme="dark" onclick="setAppearanceTheme('dark')"
+                            class="appr-t-btn border border-slate-200 rounded-xl p-2.5 text-left text-xs font-semibold hover:border-sky-500">
+                        <span class="inline-block w-3 h-3 rounded-full bg-slate-900 mr-1.5"></span>Dark Slate
+                    </button>
+                    <button type="button" data-appr-theme="emerald" onclick="setAppearanceTheme('emerald')"
+                            class="appr-t-btn border border-slate-200 rounded-xl p-2.5 text-left text-xs font-semibold hover:border-sky-500">
+                        <span class="inline-block w-3 h-3 rounded-full bg-emerald-700 mr-1.5"></span>Emerald Calm
+                    </button>
+                    <button type="button" data-appr-theme="contrast" onclick="setAppearanceTheme('contrast')"
+                            class="appr-t-btn border border-slate-200 rounded-xl p-2.5 text-left text-xs font-semibold hover:border-sky-500">
+                        <span class="inline-block w-3 h-3 rounded-full bg-amber-500 mr-1.5"></span>High Contrast
+                    </button>
+                </div>
+            </div>
+
+            <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Page &amp; Menu Layout</div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" data-appr-layout="comfortable" onclick="setAppearanceLayout('comfortable')"
+                            class="appr-l-btn border border-slate-200 rounded-xl py-2 px-2 text-center text-xs font-semibold hover:border-sky-500">
+                        Comfortable
+                    </button>
+                    <button type="button" data-appr-layout="compact" onclick="setAppearanceLayout('compact')"
+                            class="appr-l-btn border border-slate-200 rounded-xl py-2 px-2 text-center text-xs font-semibold hover:border-sky-500">
+                        Compact
+                    </button>
+                    <button type="button" data-appr-layout="expanded-rail" onclick="setAppearanceLayout('expanded-rail')"
+                            class="appr-l-btn border border-slate-200 rounded-xl py-2 px-2 text-center text-xs font-semibold hover:border-sky-500">
+                        Wide Menu
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex justify-end pt-2 border-t border-slate-100">
+                <button type="button" onclick="closeAppearanceModal()"
+                        class="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold">
+                    Done
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500">
+        <p class="font-medium text-slate-600">School Portal &copy; 2026 Abresnet Software and IT Ltd</p>
+    </footer>
+
+    {% block scripts %}{% endblock %}
+
+    <script>
+    function setQuickAccessExpanded(expanded) {
+        const rail = document.getElementById('quickAccessRail');
+        const btn = document.getElementById('qaToggleBtn');
+        if (!rail) return;
+
+        rail.dataset.expanded = expanded ? 'true' : 'false';
+        rail.classList.toggle('w-14', !expanded);
+        rail.classList.toggle('sm:w-16', !expanded);
+        rail.classList.toggle('w-56', expanded);
+        rail.classList.toggle('sm:w-60', expanded);
+        rail.classList.toggle('px-2', expanded);
+
+        if (btn) {
+            btn.classList.toggle('mx-auto', !expanded);
+            btn.classList.toggle('w-10', !expanded);
+            btn.classList.toggle('w-full', expanded);
+            btn.classList.toggle('justify-center', !expanded);
+            btn.classList.toggle('justify-start', expanded);
+            btn.classList.toggle('px-2', expanded);
+        }
+
+        rail.querySelectorAll('.qa-link').forEach((el) => {
+            el.classList.toggle('justify-center', !expanded);
+            el.classList.toggle('justify-start', expanded);
+        });
+
+        rail.querySelectorAll('.qa-label').forEach((label) => {
+            label.classList.toggle('hidden', !expanded);
+        });
+    }
+
+    function toggleQuickAccessRail(event) {
+        if (event) event.stopPropagation();
+        const rail = document.getElementById('quickAccessRail');
+        if (!rail) return;
+        const isExpanded = rail.dataset.expanded === 'true';
+        setQuickAccessExpanded(!isExpanded);
+    }
+
+    document.addEventListener('click', function(event) {
+        const rail = document.getElementById('quickAccessRail');
+        if (!rail) return;
+        if (rail.dataset.expanded === 'true' && !rail.contains(event.target)) {
+            setQuickAccessExpanded(false);
+        }
+    });
+    </script>
+
+    <!-- Global KaTeX Auto-Render Trigger (Milestone 4) -->
+    <script>
+    function triggerKaTeX() {
+        if (typeof renderMathInElement === 'function') {
+            renderMathInElement(document.body, {
+                delimiters: [
+                    {left: '$$', right: '$$', display: true},
+                    {left: '$', right: '$', display: false},
+                    {left: '\(', right: '\)', display: false},
+                    {left: '\[', right: '\]', display: true}
+                ],
+                throwOnError: false
+            });
+        }
+    }
+    document.addEventListener("DOMContentLoaded", function() {
+        triggerKaTeX();
+        setTimeout(triggerKaTeX, 400);
+        setTimeout(triggerKaTeX, 1200);
+    });
+    </script>
+</body>
+</html>

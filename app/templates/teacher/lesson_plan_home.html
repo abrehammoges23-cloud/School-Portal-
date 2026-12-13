@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block title %}Lesson Plans - Teacher Portal{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-6">
+
+    <!-- Institutional Header -->
+    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+            <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-base">
+                    <i class="fa-solid fa-book-open-reader"></i>
+                </span>
+                <h1 class="text-2xl font-black text-slate-800 tracking-tight">Lesson Plan Management</h1>
+            </div>
+            <p class="text-sm text-slate-500 mt-1">Prepare Daily, Weekly, and Annual lesson plans for your assigned classes and review previously submitted plans.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            {% if window_status.allowed %}
+            <span class="px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span>{{ window_status.message }}</span>
+            </span>
+            {% else %}
+            <span class="px-3 py-1.5 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-300 flex items-center gap-1.5">
+                <i class="fa-solid fa-lock"></i>
+                <span>{{ window_status.message }}</span>
+            </span>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if submitted %}
+    <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-900 flex items-center gap-3 shadow-sm">
+        <i class="fa-solid fa-circle-check text-emerald-600 text-xl"></i>
+        <div>
+            <h4 class="font-bold text-sm">Lesson Plan Submitted Successfully</h4>
+            <p class="text-xs text-emerald-700">Your lesson plan has been recorded and forwarded to the school administration.</p>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Teacher Registered Scope Summary -->
+    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 text-xs">
+        <div class="flex flex-wrap items-center gap-4">
+            <div>
+                <span class="font-bold text-slate-500 uppercase">Instructor:</span>
+                <span class="font-bold text-slate-800 ml-1">{{ user.full_name }}</span>
+            </div>
+            <div>
+                <span class="font-bold text-slate-500 uppercase">Registered Grades:</span>
+                <span class="font-semibold text-indigo-700 ml-1">{{ scope.grades | join(', ') if scope.grades else 'All Assigned Grades' }}</span>
+            </div>
+            <div>
+                <span class="font-bold text-slate-500 uppercase">Registered Subjects:</span>
+                <span class="font-semibold text-emerald-700 ml-1">{{ scope.subjects | join(', ') if scope.subjects else 'All Assigned Subjects' }}</span>
+            </div>
+        </div>
+        <div class="font-bold text-slate-600">
+            Total Submitted Plans: <span class="text-indigo-700 font-black">{{ total_plans }}</span>
+        </div>
+    </div>
+
+    <!-- Two Primary Action Buttons: New Plan & Previous Plans -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+        <!-- Button A: New Plan -->
+        <a href="/teacher/lesson-plans/new"
+           class="group bg-white hover:bg-indigo-50/40 border-2 border-slate-200 hover:border-indigo-500 rounded-2xl p-8 shadow-sm hover:shadow-md transition flex flex-col justify-between">
+            <div>
+                <div class="w-14 h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-2xl shadow-md group-hover:scale-105 transition">
+                    <i class="fa-solid fa-file-circle-plus"></i>
+                </div>
+                <h2 class="text-xl font-black text-slate-800 mt-5 group-hover:text-indigo-700 transition">New Plan</h2>
+                <p class="text-sm text-slate-500 mt-2 leading-relaxed">
+                    Create a new Daily, Weekly, or Annual lesson plan for your registered grade levels, sections, and subjects, then submit directly to school administrators.
+                </p>
+            </div>
+            <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-sm font-bold text-indigo-600">
+                <span>Create New Lesson Plan</span>
+                <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition"></i>
+            </div>
+        </a>
+
+        <!-- Button B: Previous Plans -->
+        <a href="/teacher/lesson-plans/previous"
+           class="group bg-white hover:bg-emerald-50/40 border-2 border-slate-200 hover:border-emerald-500 rounded-2xl p-8 shadow-sm hover:shadow-md transition flex flex-col justify-between">
+            <div>
+                <div class="w-14 h-14 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-2xl shadow-md group-hover:scale-105 transition">
+                    <i class="fa-solid fa-folder-open"></i>
+                </div>
+                <h2 class="text-xl font-black text-slate-800 mt-5 group-hover:text-emerald-700 transition">Previous Plans</h2>
+                <p class="text-sm text-slate-500 mt-2 leading-relaxed">
+                    Browse all your previously submitted lesson plans by grade level, section, subject, and plan type. Expand any plan to view full details and export to PDF, Excel, or CSV.
+                </p>
+            </div>
+            <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-sm font-bold text-emerald-600">
+                <span>View Previous Plans ({{ total_plans }})</span>
+                <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition"></i>
+            </div>
+        </a>
+    </div>
+
+</div>
+{% endblock %}

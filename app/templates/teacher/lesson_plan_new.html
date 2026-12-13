@@ -1,0 +1,575 @@
+{% extends "base.html" %}
+
+{% block title %}New Lesson Plan - Teacher Portal{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-6 relative">
+
+    <!-- Top Navigation Bar -->
+    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+            <div class="flex items-center gap-2 text-xs font-bold text-slate-400 uppercase mb-1">
+                <a href="/teacher/lesson-plans" class="hover:text-indigo-600"><i class="fa-solid fa-arrow-left mr-1"></i>Lesson Plans Home</a>
+                <span>/</span>
+                <span class="text-indigo-600">New Plan</span>
+            </div>
+            <h1 class="text-2xl font-black text-slate-800 tracking-tight">Create New Lesson Plan</h1>
+        </div>
+        <div>
+            {% if window_status.allowed %}
+            <span class="px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                <i class="fa-solid fa-clock mr-1"></i>{{ window_status.message }}
+            </span>
+            {% else %}
+            <span class="px-3 py-1.5 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-300">
+                <i class="fa-solid fa-ban mr-1"></i>Submission Window Closed
+            </span>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if error %}
+    <div class="p-4 rounded-2xl bg-red-50 border border-red-300 text-red-900 flex items-center gap-3">
+        <i class="fa-solid fa-circle-exclamation text-red-600 text-lg"></i>
+        <span class="text-sm font-semibold">{{ error }}</span>
+    </div>
+    {% endif %}
+
+    {% if not window_status.allowed %}
+    <!-- BLURRED LOCKED STATE WHEN TIME IS OUT -->
+    <div class="relative rounded-2xl overflow-hidden border-2 border-red-200 min-h-[460px]">
+        <!-- Blurred Non-Interactive Background Preview (Zero active input fields) -->
+        <div class="p-8 bg-white select-none pointer-events-none filter blur-md opacity-45 space-y-6" aria-hidden="true">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="h-14 rounded-xl bg-slate-200"></div>
+                <div class="h-14 rounded-xl bg-slate-200"></div>
+                <div class="h-14 rounded-xl bg-slate-200"></div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="h-14 rounded-xl bg-slate-200"></div>
+                <div class="h-14 rounded-xl bg-slate-200"></div>
+            </div>
+            <div class="h-48 rounded-xl bg-slate-100 border border-slate-200"></div>
+        </div>
+
+        <!-- Centered Lock Notice Overlay -->
+        <div class="absolute inset-0 bg-slate-900/35 backdrop-blur-sm flex items-center justify-center p-6 z-20">
+            <div class="bg-white max-w-md w-full rounded-2xl shadow-2xl border-2 border-red-300 p-8 text-center space-y-4">
+                <div class="w-16 h-16 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center text-3xl mx-auto shadow-inner">
+                    <i class="fa-solid fa-hourglass-end"></i>
+                </div>
+                <h2 class="text-xl font-black text-slate-900 tracking-tight">Time out contact you administrators</h2>
+                <p class="text-sm text-slate-600 leading-relaxed">
+                    The scheduled lesson plan submission window has ended. Please contact your school administrator if you require a privilege extension to submit your plan.
+                </p>
+                <div class="pt-2">
+                    <a href="/teacher/lesson-plans" class="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold transition">
+                        <i class="fa-solid fa-arrow-left"></i>
+                        <span>Back to Lesson Plans</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% else %}
+    <!-- ACTIVE LESSON PLAN FORM -->
+    <form action="/teacher/lesson-plans/new" method="POST" id="lessonPlanForm" class="space-y-6">
+
+        <!-- STEP 1: REQUIRED PLAN CONFIGURATION -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-7 h-7 rounded-lg bg-indigo-600 text-white text-xs font-black flex items-center justify-center">1</span>
+                    <h2 class="font-bold text-slate-800 text-base">Step 1: Plan Scope &amp; Schedule Configuration</h2>
+                </div>
+                <span class="text-xs text-slate-500">All fields below are required before generating the form</span>
+            </div>
+
+            <div class="p-6 space-y-5">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    <!-- a. Grade Level (registered to teacher only) -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                            a. Grade Level <span class="text-red-500">*</span>
+                        </label>
+                        <select name="grade_level" id="gradeLevelSelect" required
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <option value="">-- Select Registered Grade --</option>
+                            {% for g in scope.grades %}
+                            <option value="{{ g }}">{{ g }}</option>
+                            {% endfor %}
+                        </select>
+                        <p class="text-[11px] text-slate-400 mt-1">Showing only grades assigned to you.</p>
+                    </div>
+
+                    <!-- c. Subject (registered to teacher only) -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                            c. Subject <span class="text-red-500">*</span>
+                        </label>
+                        <select name="subject" id="subjectSelect" required
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <option value="">-- Select Registered Subject --</option>
+                            {% for subj in scope.subjects %}
+                            <option value="{{ subj }}">{{ subj }}</option>
+                            {% endfor %}
+                        </select>
+                        <p class="text-[11px] text-slate-400 mt-1">Showing only subjects assigned to you.</p>
+                    </div>
+
+                    <!-- d. Plan Type (Daily, Weekly, Annual) -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                            d. Plan Type <span class="text-red-500">*</span>
+                        </label>
+                        <select name="plan_type" id="planTypeSelect" required
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <option value="">-- Select Plan Type --</option>
+                            <option value="DAILY">Daily Plan</option>
+                            <option value="WEEKLY">Weekly Plan</option>
+                            <option value="ANNUAL">Annual Plan</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- b. Sections (Checkboxes to select multiple sections) -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-2">
+                        b. Sections (Select One or More) <span class="text-red-500">*</span>
+                    </label>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2.5" id="sectionsCheckboxGroup">
+                        {% for sec in scope.sections %}
+                        <label class="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 cursor-pointer text-xs font-semibold text-slate-700 transition">
+                            <input type="checkbox" name="sections" value="{{ sec }}" class="section-checkbox rounded text-indigo-600 focus:ring-indigo-500">
+                            <span>{{ sec }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- e. Start Date, End Date & Semester -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-5">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                            e. Start Date <span class="text-red-500">*</span>
+                        </label>
+                        <input type="date" name="start_date" id="startDateInput" required
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                            End Date <span class="text-red-500">*</span>
+                        </label>
+                        <input type="date" name="end_date" id="endDateInput" required
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                            Semester <span class="text-red-500">*</span>
+                        </label>
+                        <select name="semester" id="semesterSelect" required
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                            {% for sem in semesters %}
+                            <option value="{{ sem }}">{{ sem }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                            Academic Year
+                        </label>
+                        <input type="text" name="academic_year" value="2026/2027"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                </div>
+
+                <!-- CREATE BUTTON -->
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+                    <span id="step1ValidationMsg" class="text-xs font-semibold text-red-600 hidden"></span>
+                    <button type="button" onclick="openDynamicPlanForm()"
+                            class="ml-auto px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-sm transition flex items-center gap-2">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>Create</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- STEP 2: DYNAMIC PLAN FORM BASED ON SELECTED PLAN TYPE -->
+        <div id="dynamicPlanFormContainer" class="hidden space-y-6">
+
+            <!-- Institutional School Banner Header -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">School Name</label>
+                    <input type="text" name="school_name" value="Addis Ababa Secondary School"
+                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Sub-City / Education Office</label>
+                    <input type="text" name="sub_city" value="Arada Sub-City, Addis Ababa"
+                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+            </div>
+
+            <!-- ==================== A. DAILY LESSON PLAN TEMPLATE ==================== -->
+            <div id="dailyPlanSection" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-5 bg-indigo-900 text-white flex items-center justify-between">
+                    <div>
+                        <span class="text-[11px] uppercase tracking-wider text-indigo-200 font-bold">Standard School Format</span>
+                        <h3 class="text-lg font-black">Daily Lesson Plan Form</h3>
+                    </div>
+                    <span class="px-3 py-1 rounded-full bg-white/15 text-xs font-bold" id="dailySummaryBadge"></span>
+                </div>
+
+                <div class="p-6 space-y-5">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Unit / Chapter</label>
+                            <input type="text" name="daily_unit" placeholder="e.g., Unit 3: Algebra"
+                                   class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Lesson Topic</label>
+                            <input type="text" name="daily_topic" placeholder="e.g., Quadratic Equations by Factorization"
+                                   class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Period &amp; Duration (min)</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="text" name="daily_period" placeholder="Period 2" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-sm">
+                                <input type="number" name="daily_duration" value="45" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-sm">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Sub-Topic</label>
+                            <input type="text" name="daily_sub_topic" placeholder="e.g., Solving x² + bx + c = 0"
+                                   class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Prerequisite Knowledge</label>
+                            <input type="text" name="daily_prerequisite" placeholder="Prior concepts students already know"
+                                   class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Rationale of the Topic</label>
+                            <textarea name="daily_rationale" rows="2" placeholder="Why this lesson is important for students..."
+                                      class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Specific Learning Objectives</label>
+                            <textarea name="daily_objectives" rows="2" placeholder="At the end of this lesson, students will be able to..."
+                                      class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Lesson Presentation Stages Table -->
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-700 uppercase">
+                                    <th class="p-3 border-b border-slate-200 w-36">Stage &amp; Time</th>
+                                    <th class="p-3 border-b border-slate-200">Teacher's Activity</th>
+                                    <th class="p-3 border-b border-slate-200">Students' Activity</th>
+                                    <th class="p-3 border-b border-slate-200 w-44">Methodology</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200">
+                                <tr>
+                                    <td class="p-3 font-bold text-slate-800 bg-slate-50/70">
+                                        <div>1. Starter / Intro</div>
+                                        <input type="text" name="starter_time" value="5 min" class="mt-1 w-20 px-2 py-1 rounded border border-slate-300 text-xs">
+                                    </td>
+                                    <td class="p-2"><textarea name="starter_teacher" rows="2" placeholder="Recap, warm-up question..." class="w-full p-2 rounded border border-slate-200"></textarea></td>
+                                    <td class="p-2"><textarea name="starter_student" rows="2" placeholder="Respond, recall..." class="w-full p-2 rounded border border-slate-200"></textarea></td>
+                                    <td class="p-2"><input type="text" name="starter_method" placeholder="Brainstorming / Q&A" class="w-full p-2 rounded border border-slate-200"></td>
+                                </tr>
+                                <tr>
+                                    <td class="p-3 font-bold text-slate-800 bg-slate-50/70">
+                                        <div>2. Main Lesson</div>
+                                        <input type="text" name="main_time" value="25 min" class="mt-1 w-20 px-2 py-1 rounded border border-slate-300 text-xs">
+                                    </td>
+                                    <td class="p-2"><textarea name="main_teacher" rows="3" placeholder="Explain, demonstrate, guide..." class="w-full p-2 rounded border border-slate-200"></textarea></td>
+                                    <td class="p-2"><textarea name="main_student" rows="3" placeholder="Take notes, solve group tasks..." class="w-full p-2 rounded border border-slate-200"></textarea></td>
+                                    <td class="p-2"><input type="text" name="main_method" placeholder="Interactive Lecture / Group Work" class="w-full p-2 rounded border border-slate-200"></td>
+                                </tr>
+                                <tr>
+                                    <td class="p-3 font-bold text-slate-800 bg-slate-50/70">
+                                        <div>3. Plenary / Wrap-up</div>
+                                        <input type="text" name="plenary_time" value="10 min" class="mt-1 w-20 px-2 py-1 rounded border border-slate-300 text-xs">
+                                    </td>
+                                    <td class="p-2"><textarea name="plenary_teacher" rows="2" placeholder="Summarize key points, check understanding..." class="w-full p-2 rounded border border-slate-200"></textarea></td>
+                                    <td class="p-2"><textarea name="plenary_student" rows="2" placeholder="Summarize, complete exit ticket..." class="w-full p-2 rounded border border-slate-200"></textarea></td>
+                                    <td class="p-2"><input type="text" name="plenary_method" placeholder="Exit Quiz / Summary" class="w-full p-2 rounded border border-slate-200"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Teaching Aids &amp; Materials</label>
+                            <input type="text" name="daily_aids" placeholder="Textbook, charts, projector, lab apparatus..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Assessment &amp; Evaluation</label>
+                            <input type="text" name="daily_assessment" placeholder="Classwork, oral questions, observation..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Homework / Assignment</label>
+                            <input type="text" name="daily_homework" placeholder="Exercise page & questions..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Learner Support (Special Needs / Fast &amp; Slow Learners)</label>
+                            <input type="text" name="daily_support" placeholder="Differentiation strategies..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Teacher's Self-Reflection / Remarks</label>
+                        <textarea name="daily_reflection" rows="2" placeholder="Post-lesson notes or remarks..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== B. WEEKLY LESSON PLAN TEMPLATE ==================== -->
+            <div id="weeklyPlanSection" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-5 bg-teal-800 text-white flex items-center justify-between">
+                    <div>
+                        <span class="text-[11px] uppercase tracking-wider text-teal-200 font-bold">Standard School Format</span>
+                        <h3 class="text-lg font-black">Weekly Lesson Plan Form</h3>
+                    </div>
+                    <span class="px-3 py-1 rounded-full bg-white/15 text-xs font-bold" id="weeklySummaryBadge"></span>
+                </div>
+
+                <div class="p-6 space-y-5">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Week Number</label>
+                            <input type="text" name="weekly_week_no" placeholder="e.g., Week 4" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Main Unit / Chapter Title</label>
+                            <input type="text" name="weekly_unit" placeholder="e.g., Unit 2: Cellular Respiration" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">General Weekly Objectives</label>
+                        <textarea name="weekly_objectives" rows="2" placeholder="Overall competencies students will achieve during this week..."
+                                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
+                    </div>
+
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-700 uppercase">
+                                    <th class="p-3 border-b border-slate-200 w-28">Day</th>
+                                    <th class="p-3 border-b border-slate-200 w-24">Period</th>
+                                    <th class="p-3 border-b border-slate-200">Unit / Sub-Topic</th>
+                                    <th class="p-3 border-b border-slate-200">Specific Objectives</th>
+                                    <th class="p-3 border-b border-slate-200">Teaching Methods &amp; Activities</th>
+                                    <th class="p-3 border-b border-slate-200">Teaching Aids &amp; Assessment</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200">
+                                {% for day_name in ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] %}
+                                <tr>
+                                    <td class="p-3 font-bold text-slate-800 bg-slate-50/70">{{ day_name }}</td>
+                                    <td class="p-2"><input type="text" name="w_period_{{ loop.index }}" placeholder="P1" class="w-full p-2 rounded border border-slate-200"></td>
+                                    <td class="p-2"><textarea name="w_topic_{{ loop.index }}" rows="2" placeholder="Topic..." class="w-full p-2 rounded border border-slate-200"></textarea></td>
+                                    <td class="p-2"><textarea name="w_obj_{{ loop.index }}" rows="2" placeholder="Objectives..." class="w-full p-2 rounded border border-slate-200"></textarea></td>
+                                    <td class="p-2"><textarea name="w_method_{{ loop.index }}" rows="2" placeholder="Activities..." class="w-full p-2 rounded border border-slate-200"></textarea></td>
+                                    <td class="p-2"><textarea name="w_aid_{{ loop.index }}" rows="2" placeholder="Aids / Eval..." class="w-full p-2 rounded border border-slate-200"></textarea></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Weekly Continuous Assessment</label>
+                            <input type="text" name="weekly_assessment" placeholder="Quiz, worksheet, lab report..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Department / Teacher Remarks</label>
+                            <input type="text" name="weekly_remarks" placeholder="Additional notes..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== C. ANNUAL LESSON PLAN TEMPLATE ==================== -->
+            <div id="annualPlanSection" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-5 bg-emerald-800 text-white flex items-center justify-between">
+                    <div>
+                        <span class="text-[11px] uppercase tracking-wider text-emerald-200 font-bold">Standard School Format</span>
+                        <h3 class="text-lg font-black">Annual Lesson Plan Form</h3>
+                    </div>
+                    <span class="px-3 py-1 rounded-full bg-white/15 text-xs font-bold" id="annualSummaryBadge"></span>
+                </div>
+
+                <div class="p-6 space-y-5">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Total Annual Periods</label>
+                            <input type="number" name="annual_total_periods" placeholder="e.g., 144" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Textbook &amp; Curriculum References</label>
+                            <input type="text" name="annual_references" placeholder="Ministry of Education Student Textbook & Teacher Guide" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Course General Objectives (Annual Outcomes)</label>
+                        <textarea name="annual_general_objectives" rows="2" placeholder="Overall annual learning outcomes for the subject..."
+                                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
+                    </div>
+
+                    <input type="hidden" name="annual_row_count" id="annualRowCount" value="6">
+
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-left border-collapse text-xs" id="annualUnitsTable">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-700 uppercase">
+                                    <th class="p-2.5 border-b border-slate-200 w-32">Semester</th>
+                                    <th class="p-2.5 border-b border-slate-200 w-28">Month / Weeks</th>
+                                    <th class="p-2.5 border-b border-slate-200">Unit &amp; Main Contents</th>
+                                    <th class="p-2.5 border-b border-slate-200 w-20">Periods</th>
+                                    <th class="p-2.5 border-b border-slate-200">General Objectives</th>
+                                    <th class="p-2.5 border-b border-slate-200">Teaching Methods</th>
+                                    <th class="p-2.5 border-b border-slate-200">Teaching Aids</th>
+                                    <th class="p-2.5 border-b border-slate-200">Evaluation</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200" id="annualUnitsBody">
+                                {% for i in range(1, 7) %}
+                                <tr>
+                                    <td class="p-1.5">
+                                        <select name="a_sem_{{ i }}" class="w-full p-1.5 rounded border border-slate-200 bg-white">
+                                            <option value="Semester One">Semester One</option>
+                                            <option value="Semester Two">Semester Two</option>
+                                            <option value="Semester Three">Semester Three</option>
+                                        </select>
+                                    </td>
+                                    <td class="p-1.5"><input type="text" name="a_month_{{ i }}" placeholder="Sept - Oct" class="w-full p-1.5 rounded border border-slate-200"></td>
+                                    <td class="p-1.5"><textarea name="a_unit_{{ i }}" rows="2" placeholder="Unit {{ i }}..." class="w-full p-1.5 rounded border border-slate-200"></textarea></td>
+                                    <td class="p-1.5"><input type="number" name="a_periods_{{ i }}" placeholder="24" class="w-full p-1.5 rounded border border-slate-200"></td>
+                                    <td class="p-1.5"><textarea name="a_obj_{{ i }}" rows="2" placeholder="Objectives..." class="w-full p-1.5 rounded border border-slate-200"></textarea></td>
+                                    <td class="p-1.5"><input type="text" name="a_methods_{{ i }}" placeholder="Lecture, Lab..." class="w-full p-1.5 rounded border border-slate-200"></td>
+                                    <td class="p-1.5"><input type="text" name="a_aids_{{ i }}" placeholder="Charts, Models..." class="w-full p-1.5 rounded border border-slate-200"></td>
+                                    <td class="p-1.5"><input type="text" name="a_eval_{{ i }}" placeholder="Test, Quiz..." class="w-full p-1.5 rounded border border-slate-200"></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div>
+                        <button type="button" onclick="addAnnualUnitRow()"
+                                class="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold border border-slate-300 transition">
+                            <i class="fa-solid fa-plus mr-1"></i>Add Another Unit Row
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUBMIT TO ADMINISTRATORS BAR -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                <p class="text-xs text-slate-500">
+                    Review all sections carefully before submitting. Once submitted, your lesson plan will be visible to school administrators.
+                </p>
+                <button type="submit"
+                        class="px-7 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-black shadow-md transition flex items-center gap-2">
+                    <i class="fa-solid fa-paper-plane"></i>
+                    <span>Submit to Admins</span>
+                </button>
+            </div>
+        </div>
+    </form>
+    {% endif %}
+
+</div>
+
+<script>
+function openDynamicPlanForm() {
+    const grade = document.getElementById('gradeLevelSelect').value.trim();
+    const subject = document.getElementById('subjectSelect').value.trim();
+    const planType = document.getElementById('planTypeSelect').value.trim();
+    const startDate = document.getElementById('startDateInput').value.trim();
+    const endDate = document.getElementById('endDateInput').value.trim();
+    const checkedSections = Array.from(document.querySelectorAll('.section-checkbox:checked')).map(cb => cb.value);
+    const errEl = document.getElementById('step1ValidationMsg');
+
+    if (!grade || checkedSections.length === 0 || !subject || !planType || !startDate || !endDate) {
+        errEl.textContent = 'Please select Grade Level, at least one Section, Subject, Plan Type, Start Date, and End Date.';
+        errEl.classList.remove('hidden');
+        return;
+    }
+    errEl.classList.add('hidden');
+
+    const container = document.getElementById('dynamicPlanFormContainer');
+    const dailySec = document.getElementById('dailyPlanSection');
+    const weeklySec = document.getElementById('weeklyPlanSection');
+    const annualSec = document.getElementById('annualPlanSection');
+
+    dailySec.classList.add('hidden');
+    weeklySec.classList.add('hidden');
+    annualSec.classList.add('hidden');
+
+    const summaryText = `${grade} • ${checkedSections.join(', ')} • ${subject}`;
+
+    if (planType === 'DAILY') {
+        dailySec.classList.remove('hidden');
+        document.getElementById('dailySummaryBadge').textContent = summaryText;
+    } else if (planType === 'WEEKLY') {
+        weeklySec.classList.remove('hidden');
+        document.getElementById('weeklySummaryBadge').textContent = summaryText;
+    } else if (planType === 'ANNUAL') {
+        annualSec.classList.remove('hidden');
+        document.getElementById('annualSummaryBadge').textContent = summaryText;
+    }
+
+    container.classList.remove('hidden');
+    container.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function addAnnualUnitRow() {
+    const countInput = document.getElementById('annualRowCount');
+    const nextIdx = parseInt(countInput.value || '6', 10) + 1;
+    countInput.value = nextIdx;
+
+    const tbody = document.getElementById('annualUnitsBody');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+        <td class="p-1.5">
+            <select name="a_sem_${nextIdx}" class="w-full p-1.5 rounded border border-slate-200 bg-white">
+                <option value="Semester One">Semester One</option>
+                <option value="Semester Two">Semester Two</option>
+                <option value="Semester Three">Semester Three</option>
+            </select>
+        </td>
+        <td class="p-1.5"><input type="text" name="a_month_${nextIdx}" placeholder="Month..." class="w-full p-1.5 rounded border border-slate-200"></td>
+        <td class="p-1.5"><textarea name="a_unit_${nextIdx}" rows="2" placeholder="Unit ${nextIdx}..." class="w-full p-1.5 rounded border border-slate-200"></textarea></td>
+        <td class="p-1.5"><input type="number" name="a_periods_${nextIdx}" placeholder="20" class="w-full p-1.5 rounded border border-slate-200"></td>
+        <td class="p-1.5"><textarea name="a_obj_${nextIdx}" rows="2" placeholder="Objectives..." class="w-full p-1.5 rounded border border-slate-200"></textarea></td>
+        <td class="p-1.5"><input type="text" name="a_methods_${nextIdx}" placeholder="Methods..." class="w-full p-1.5 rounded border border-slate-200"></td>
+        <td class="p-1.5"><input type="text" name="a_aids_${nextIdx}" placeholder="Aids..." class="w-full p-1.5 rounded border border-slate-200"></td>
+        <td class="p-1.5"><input type="text" name="a_eval_${nextIdx}" placeholder="Eval..." class="w-full p-1.5 rounded border border-slate-200"></td>
+    `;
+    tbody.appendChild(tr);
+}
+</script>
+{% endblock %}

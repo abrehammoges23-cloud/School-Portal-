@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Assign Privileges — School Administration</title>
+  <style>
+    :root {
+      --bg-school: #FBF8F1;
+      --surface-card: #FFFDF9;
+      --surface-muted: #F3EFE4;
+      --accent-forest: #2F6F4E;
+      --accent-forest-dark: #22543A;
+      --accent-forest-soft: #E7F2EC;
+      --accent-ochre: #B4691E;
+      --accent-ochre-soft: #FDF3E7;
+      --border-soft: #D9D1BE;
+      --text-primary: #2B332D;
+      --text-secondary: #58635A;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 28px 18px;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: var(--bg-school);
+      color: var(--text-primary);
+    }
+
+    .school-shell {
+      max-width: 840px;
+      margin: 0 auto;
+      background: var(--surface-card);
+      border: 1.5px solid var(--border-soft);
+      border-top: 6px solid var(--accent-forest);
+      border-radius: 16px;
+      padding: 26px 28px;
+      box-shadow: 0 8px 24px rgba(43, 51, 45, 0.06);
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding-bottom: 18px;
+      margin-bottom: 20px;
+      border-bottom: 1.5px solid var(--surface-muted);
+    }
+
+    .school-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent-ochre);
+      margin-bottom: 4px;
+    }
+
+    .page-title {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--accent-forest-dark);
+    }
+
+    .btn-dashboard {
+      display: inline-block;
+      background: var(--accent-forest-soft);
+      color: var(--accent-forest-dark);
+      border: 1.5px solid #B7D5C4;
+      border-radius: 10px;
+      padding: 9px 16px;
+      font-size: 13.5px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: background 0.15s ease;
+    }
+
+    .btn-dashboard:hover {
+      background: #D6E9DE;
+    }
+
+    .selector-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .field-group label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--accent-forest-dark);
+      margin-bottom: 6px;
+    }
+
+    .field-group select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1.5px solid #C6BCA4;
+      background: #FFFFFF;
+      color: var(--text-primary);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .field-group select:focus {
+      outline: none;
+      border-color: var(--accent-forest);
+    }
+
+    .msg-ok {
+      background: var(--accent-forest-soft);
+      color: var(--accent-forest-dark);
+      border: 1px solid #B2D4C0;
+      padding: 11px 15px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+
+    .msg-err {
+      background: var(--accent-ochre-soft);
+      color: #8A4B0E;
+      border: 1px solid #E5C199;
+      padding: 11px 15px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+
+    .section-heading {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      margin: 0 0 12px;
+    }
+
+    .priv-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    label.priv-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 13px 15px;
+      background: var(--surface-muted);
+      border: 1.5px solid var(--border-soft);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    label.priv-item:hover {
+      border-color: var(--accent-forest);
+      background: var(--accent-forest-soft);
+    }
+
+    label.priv-item input[type="checkbox"] {
+      margin-top: 3px;
+      width: 17px;
+      height: 17px;
+      accent-color: var(--accent-forest);
+      cursor: pointer;
+    }
+
+    .priv-label {
+      font-weight: 700;
+      font-size: 14.5px;
+      color: var(--accent-forest-dark);
+    }
+
+    .priv-desc {
+      display: block;
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      padding: 10px 18px;
+      border-radius: 10px;
+      border: none;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .btn-save {
+      background: var(--accent-forest);
+      color: #FFFDF9;
+    }
+
+    .btn-save:hover {
+      background: var(--accent-forest-dark);
+    }
+
+    .btn-reset {
+      background: var(--accent-ochre-soft);
+      color: #8A4B0E;
+      border: 1.5px solid #DFB98E;
+    }
+
+    .btn-reset:hover {
+      background: #F9E5CC;
+    }
+
+    .empty-note {
+      background: var(--surface-muted);
+      border: 1px dashed var(--border-soft);
+      border-radius: 12px;
+      padding: 18px;
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="school-shell">
+    <div class="top-bar">
+      <div>
+        <div class="school-kicker">School Administration &bull; Role Privileges</div>
+        <h1 class="page-title">User Privilege Assignment</h1>
+      </div>
+      <a href="/admin/dashboard" class="btn-dashboard">Dashboard</a>
+    </div>
+
+    {% if updated %}
+      <div class="msg-ok">{{ updated }}</div>
+    {% endif %}
+    {% if error %}
+      <div class="msg-err">{{ error }}</div>
+    {% endif %}
+
+    <form id="filterAccountForm" method="get" action="/admin/privileges" class="selector-grid">
+      <div class="field-group">
+        <label for="account_type">Target Account Type:</label>
+        <select id="account_type" name="account_type" onchange="document.getElementById('filterAccountForm').submit()">
+          <option value="standard_admin" selected>Standard Admins</option>
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label for="selected_user_id">Select Target User:</label>
+        <select id="selected_user_id" name="selected_user_id" onchange="document.getElementById('filterAccountForm').submit()" {% if not users_list %}disabled{% endif %}>
+          {% if users_list %}
+            {% for u in users_list %}
+              <option value="{{ u.id }}" {% if selected_user and u.id == selected_user.id %}selected{% endif %}>
+                {{ u.full_name or u.email }} - {{ u.email }}
+              </option>
+            {% endfor %}
+          {% else %}
+            <option value="">No Standard Admin accounts available</option>
+          {% endif %}
+        </select>
+      </div>
+    </form>
+
+    {% if selected_user %}
+      <form method="post" action="/admin/privileges/update">
+        <input type="hidden" name="account_type" value="standard_admin" />
+        <input type="hidden" name="target_user_id" value="{{ selected_user.id }}" />
+
+        <div class="section-heading">
+          Standard Admin Privileges ({{ selected_user.full_name or selected_user.email }})
+        </div>
+
+        <div class="priv-list">
+          {% for card in privilege_cards %}
+            <label class="priv-item">
+              <input
+                type="checkbox"
+                name="privileges"
+                value="{{ card.key }}"
+                {% if card.enabled %}checked{% endif %}
+              />
+              <div>
+                <span class="priv-label">{{ card.label }}</span>
+                <span class="priv-desc">{{ card.description }}</span>
+              </div>
+            </label>
+          {% endfor %}
+        </div>
+
+        <div class="actions">
+          <button type="submit" name="action" value="save" class="btn-save">Save Privileges</button>
+          <button type="submit" name="action" value="reset_default" class="btn-reset">Reset to Role Default</button>
+        </div>
+      </form>
+    {% else %}
+      <div class="empty-note">
+        No Standard Admin accounts found. Only Standard Admin accounts are eligible for privilege assignment.
+      </div>
+    {% endif %}
+  </div>
+</body>
+</html>

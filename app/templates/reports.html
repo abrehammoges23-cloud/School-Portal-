@@ -1,0 +1,557 @@
+{% extends "base.html" %}
+
+{% block title %}Examination General Reports & Results - SmartExam{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Top Header & Role-Scope Banner -->
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+        <div>
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-xl shadow-inner">
+                    <i class="fa-solid fa-chart-column"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-black text-slate-800 tracking-tight">Examination Results & Reports</h1>
+                    <p class="text-xs text-slate-500 mt-0.5">Comprehensive analytics, visual score progression, and individual student results roster.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-4 sm:mt-0 flex flex-wrap items-center gap-3">
+            <!-- Exam Selector Filter -->
+            <div class="flex items-center space-x-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
+                <label class="text-xs font-bold text-slate-500 uppercase">Exam Filter:</label>
+                <select onchange="window.location.href='/reports' + (this.value ? '?exam_id=' + this.value : '')"
+                        class="bg-transparent text-sm font-semibold text-slate-800 outline-none cursor-pointer">
+                    <option value="">All Visible Exams</option>
+                    {% for e in available_exams %}
+                    <option value="{{ e.id }}" {% if selected_exam_id == e.id %}selected{% endif %}>
+                        {{ e.course.title }} — {% if e.is_departmental %}Departmental{% else %}Section ({{ e.target_sections or 'Separate' }}){% endif %} ({{ e.title }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Filter Bar (Section & Result Status) -->
+            <form method="GET" action="/reports" class="flex flex-wrap items-center gap-2">
+                <input type="hidden" name="exam_id" value="{{ selected_exam_id or '' }}">
+                <select name="section" class="bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 outline-none">
+                    <option value="">All Sections</option>
+                    {% for sec_num in range(1, 11) %}
+                    <option value="Section {{ sec_num }}" {% if selected_section == 'Section ' ~ sec_num %}selected{% endif %}>Section {{ sec_num }}</option>
+                    {% endfor %}
+                </select>
+                <select name="result_status" class="bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 outline-none">
+                    <option value="">All Results</option>
+                    <option value="passed" {% if selected_result_status == 'passed' %}selected{% endif %}>Passed</option>
+                    <option value="failed" {% if selected_result_status == 'failed' %}selected{% endif %}>Failed</option>
+                </select>
+                <button type="submit" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition">
+                    Filter
+                </button>
+            </form>
+
+            <!-- Export Dropdown (CSV / PDF / Word / Excel) -->
+            <div class="relative inline-block">
+                <button id="exportMenu" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-file-export text-xs"></i>
+                    <span>Export</span>
+                    <i class="fa-solid fa-chevron-down text-[10px] ml-1"></i>
+                </button>
+                <div id="exportDropdown" class="hidden absolute right-0 mt-2 w-32 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-50">
+                    <a href="/reports/export?format=csv{% if selected_exam_id %}&exam_id={{ selected_exam_id }}{% endif %}{% if selected_section %}&section={{ selected_section }}{% endif %}{% if selected_result_status %}&result_status={{ selected_result_status }}{% endif %}"
+                       class="block px-4 py-2 text-xs text-slate-700 hover:bg-slate-100">CSV</a>
+                    <a href="/reports/export?format=pdf{% if selected_exam_id %}&exam_id={{ selected_exam_id }}{% endif %}{% if selected_section %}&section={{ selected_section }}{% endif %}{% if selected_result_status %}&result_status={{ selected_result_status }}{% endif %}"
+                       class="block px-4 py-2 text-xs text-slate-700 hover:bg-slate-100">PDF</a>
+                    <a href="/reports/export?format=docx{% if selected_exam_id %}&exam_id={{ selected_exam_id }}{% endif %}{% if selected_section %}&section={{ selected_section }}{% endif %}{% if selected_result_status %}&result_status={{ selected_result_status }}{% endif %}"
+                       class="block px-4 py-2 text-xs text-slate-700 hover:bg-slate-100">Word</a>
+                    <a href="/reports/export?format=xlsx{% if selected_exam_id %}&exam_id={{ selected_exam_id }}{% endif %}{% if selected_section %}&section={{ selected_section }}{% endif %}{% if selected_result_status %}&result_status={{ selected_result_status }}{% endif %}"
+                       class="block px-4 py-2 text-xs text-slate-700 hover:bg-slate-100">Excel</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section Navigation Buttons (Dashboard-style Toggle) -->
+    <div class="flex items-center space-x-3 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm w-fit">
+        <button id="btnTabGeneral" onclick="switchReportsTab('general')"
+                class="px-5 py-2.5 rounded-xl font-bold text-xs transition flex items-center space-x-2 bg-indigo-600 text-white shadow-md shadow-indigo-100">
+            <i class="fa-solid fa-chart-pie"></i>
+            <span>Section 1: General Exam Report & Charts</span>
+        </button>
+
+        <button id="btnTabRoster" onclick="switchReportsTab('roster')"
+                class="px-5 py-2.5 rounded-xl font-bold text-xs transition flex items-center space-x-2 bg-slate-100 text-slate-600 hover:bg-slate-200">
+            <i class="fa-solid fa-table-list"></i>
+            <span>Section 2: Students Results Roster</span>
+            <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-700 font-mono">{{ results|length }}</span>
+        </button>
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- SECTION 1: GENERAL EXAM REPORT (METRICS & VISUAL CHARTS) -->
+    <!-- ======================================================== -->
+    <div id="sectionGeneralReport" class="space-y-6">
+
+        <!-- 4 Metric Cards with Actual Count & Percentage -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            
+            <!-- Card 1: Total Students Took Exam -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center space-x-4">
+                <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl shadow-inner border border-indigo-100">
+                    <i class="fa-solid fa-users"></i>
+                </div>
+                <div>
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Students Took Exam</div>
+                    <div class="text-2xl font-black text-slate-800">{{ analytics.total_students_took }} <span class="text-xs font-normal text-slate-500">Candidates</span></div>
+                    <div class="text-[11px] text-slate-400 mt-0.5 font-medium">{{ analytics.total_graded }} graded / submitted</div>
+                </div>
+            </div>
+
+            <!-- Card 2: Pass vs Fail (Actual & Percentage) -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center space-x-4">
+                <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl shadow-inner border border-emerald-100">
+                    <i class="fa-solid fa-scale-balanced"></i>
+                </div>
+                <div class="space-y-1">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Pass vs Fail Outcome</div>
+                    <div class="flex items-center space-x-3 text-xs font-bold">
+                        <span class="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200">
+                            Pass: <strong>{{ analytics.pass_count }}</strong> ({{ analytics.pass_rate }}%)
+                        </span>
+                        <span class="text-red-700 bg-red-50 px-2 py-0.5 rounded-lg border border-red-200">
+                            Fail: <strong>{{ analytics.fail_count }}</strong> ({{ analytics.fail_rate }}%)
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 3: Average Score (Actual points & Percentage) -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center space-x-4">
+                <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl shadow-inner border border-blue-100">
+                    <i class="fa-solid fa-gauge-high"></i>
+                </div>
+                <div>
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Average Score</div>
+                    <div class="text-2xl font-black text-blue-600">
+                        {{ analytics.avg_score }} <span class="text-xs font-normal text-slate-500">/ 100 pts</span>
+                    </div>
+                    <div class="text-[11px] text-blue-700 font-semibold font-mono">{{ analytics.avg_score }}% Institutional Mean</div>
+                </div>
+            </div>
+
+            <!-- Card 4: Highest & Lowest Score (Actual points & Percentage) -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center space-x-4">
+                <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl shadow-inner border border-amber-100">
+                    <i class="fa-solid fa-trophy"></i>
+                </div>
+                <div>
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Highest & Lowest Score</div>
+                    <div class="text-sm font-black text-slate-800 space-y-0.5">
+                        <div class="text-emerald-600 flex items-center space-x-1">
+                            <span>High:</span>
+                            <span class="font-mono text-base">{{ analytics.highest_score }} pts</span>
+                            <span class="text-xs">({{ analytics.highest_score }}%)</span>
+                        </div>
+                        <div class="text-red-500 flex items-center space-x-1 text-xs">
+                            <span>Low:</span>
+                            <span class="font-mono">{{ analytics.lowest_score }} pts</span>
+                            <span>({{ analytics.lowest_score }}%)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Visual Charts Grid: Pie Chart & Line Graph -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+            <!-- Chart 1: Pass vs Fail Distribution (Pie Chart) -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-base flex items-center space-x-2">
+                            <i class="fa-solid fa-chart-pie text-emerald-600"></i>
+                            <span>Pass vs Fail Outcome (Pie Chart)</span>
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Proportional breakdown of candidate examination success</p>
+                    </div>
+                    <span class="text-xs font-mono font-bold px-2 py-1 rounded bg-slate-100 text-slate-700">
+                        {{ analytics.total_graded }} Graded
+                    </span>
+                </div>
+
+                <div class="h-64 relative flex items-center justify-center">
+                    <canvas id="passFailPieChart"></canvas>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4 pt-2 border-t border-slate-100 text-center text-xs">
+                    <div class="p-3 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200">
+                        <div class="text-lg font-black">{{ analytics.pass_count }} Candidates</div>
+                        <div class="text-[11px] font-bold text-emerald-600 uppercase">{{ analytics.pass_rate }}% Passed</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-red-50 text-red-800 border border-red-200">
+                        <div class="text-lg font-black">{{ analytics.fail_count }} Candidates</div>
+                        <div class="text-[11px] font-bold text-red-600 uppercase">{{ analytics.fail_rate }}% Failed</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chart 2: Student Score Progression & Distribution (Line Graph) -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-base flex items-center space-x-2">
+                            <i class="fa-solid fa-chart-line text-blue-600"></i>
+                            <span>Student Scores Progression Trend (Line Graph)</span>
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Sequential score distribution curve across candidate submissions</p>
+                    </div>
+                    <span class="text-xs font-mono font-bold px-2 py-1 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                        Avg: {{ analytics.avg_score }}%
+                    </span>
+                </div>
+
+                <div class="h-64 relative">
+                    <canvas id="scoresLineGraph"></canvas>
+                </div>
+
+                <div class="flex justify-between items-center text-xs text-slate-400 pt-2 border-t border-slate-100">
+                    <span>X-Axis: Candidate Submissions</span>
+                    <span class="text-indigo-600 font-semibold">Passing Threshold: 50.0%</span>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- =================================================== -->
+    <!-- SECTION 2: STUDENTS RESULTS ROSTER (TABLE OF MARKS) -->
+    <!-- =================================================== -->
+    <div id="sectionResultsRoster" class="hidden space-y-4">
+        
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-5 border-b border-slate-100 bg-slate-50/60 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                <div>
+                    <h3 class="font-bold text-slate-800 text-base flex items-center space-x-2">
+                        <i class="fa-solid fa-table-list text-indigo-600"></i>
+                        <span>Students Results Roster</span>
+                    </h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Individual candidate scores, percentages, and pass/fail evaluations</p>
+                </div>
+
+                <div class="text-xs font-mono font-semibold text-slate-600 bg-white px-3 py-1.5 rounded-lg border border-slate-200">
+                    Total Records: <strong>{{ results|length }}</strong>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-slate-100/70 text-slate-600 text-xs uppercase tracking-wider">
+                            <th class="p-3 pl-5">Student Candidate</th>
+                            <th class="p-3">Roll ID</th>
+                            <th class="p-3">Grade Level</th>
+                            <th class="p-3">Section</th>
+                            <th class="p-3">Course & Subject</th>
+                            <th class="p-3">Exam Paper</th>
+                            <th class="p-3">Score</th>
+                            <th class="p-3">Proctoring & Integrity</th>
+                            {% if user.role.value != 'TEACHER' %}
+                            <th class="p-3">Grading Status</th>
+                            {% endif %}
+                            <th class="p-3">Submitted At</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for row in results %}
+                        <tr class="hover:bg-slate-50/80 transition">
+                            <!-- Student Name -->
+                            <td class="p-3 pl-5">
+                                <div class="font-bold text-slate-800">{{ row.student.full_name }}</div>
+                                <div class="text-[11px] text-slate-400 font-mono">{{ row.student.email }}</div>
+                            </td>
+
+                            <!-- Roll ID -->
+                            <td class="p-3 font-mono text-xs text-slate-600">
+                                {{ row.student.student_id_number or '—' }}
+                            </td>
+
+                            <!-- Grade Level -->
+                            <td class="p-3 text-xs">
+                                <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold font-mono text-[11px]">
+                                    {{ row.student.grade_level or 'Registered' }}
+                                </span>
+                            </td>
+
+                            <!-- Section -->
+                            <td class="p-3 text-xs font-mono font-semibold text-slate-700">
+                                {{ row.student.section or '—' }}
+                            </td>
+
+                            <!-- Course Code & Title -->
+                            <td class="p-3 text-xs font-semibold text-slate-700">
+                                <span class="px-1.5 py-0.5 bg-slate-100 rounded text-[11px] font-mono mr-1">{{ row.exam.course.code }}</span>
+                                {{ row.exam.course.title }}
+                            </td>
+
+                            <!-- Exam Title -->
+                            <td class="p-3 text-xs text-slate-600">
+                                {{ row.exam.title }}
+                            </td>
+
+                            <!-- Score (actual earned / total exam points) -->
+                            <td class="p-3 font-mono font-bold text-slate-800 text-xs">
+                                {% if row.total_score is not none %}
+                                    {% set exam_total = namespace(pts=0) %}
+                                    {% for q in row.exam.questions %}{% set exam_total.pts = exam_total.pts + q.points %}{% endfor %}
+                                    {% set earned = namespace(pts=0) %}
+                                    {% for a in row.answers %}{% if a.points_awarded is not none %}{% set earned.pts = earned.pts + a.points_awarded %}{% endif %}{% endfor %}
+                                    {% if exam_total.pts > 0 %}
+                                        <span class="text-indigo-700">{{ earned.pts | round(1) }}</span>
+                                        <span class="text-slate-400"> / </span>
+                                        <span class="text-slate-700">{{ exam_total.pts | round(1) }}</span>
+                                    {% else %}
+                                        {{ row.total_score | round(1) }} pts
+                                    {% endif %}
+                                {% else %}
+                                    <span class="text-slate-400 font-normal">Pending</span>
+                                {% endif %}
+                            </td>
+
+                            <!-- Proctoring & Integrity -->
+                            <td class="p-3 text-xs">
+                                {% set total_v = (row.tab_switch_count or 0) + (row.fullscreen_exit_count or 0) %}
+                                <div class="flex flex-col space-y-1">
+                                    {% if row.is_flagged and total_v >= 7 %}
+                                    <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-300 w-fit">
+                                        <i class="fa-solid fa-ban mr-1"></i>Auto-Submitted ({{ total_v }} faults)
+                                    </span>
+                                    {% elif row.is_flagged %}
+                                    <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-red-50 text-red-700 border border-red-200 w-fit">
+                                        <i class="fa-solid fa-triangle-exclamation mr-1"></i>Flagged ({{ total_v }} faults)
+                                    </span>
+                                    {% elif total_v > 0 %}
+                                    <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 w-fit">
+                                        {{ total_v }} fault{{ 's' if total_v > 1 else '' }}
+                                        {% if row.tab_switch_count %}&bull; {{ row.tab_switch_count }} tab switch{{ 'es' if row.tab_switch_count > 1 else '' }}{% endif %}
+                                        {% if row.fullscreen_exit_count %}&bull; {{ row.fullscreen_exit_count }} fullscreen exit{{ 's' if row.fullscreen_exit_count > 1 else '' }}{% endif %}
+                                    </span>
+                                    {% else %}
+                                    <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 w-fit">
+                                        <i class="fa-solid fa-shield-halved mr-1"></i>Clean
+                                    </span>
+                                    {% endif %}
+                                    {% if row.violation_log %}
+                                    <details class="text-[11px] text-slate-600 mt-1">
+                                        <summary class="cursor-pointer font-semibold text-indigo-600 hover:text-indigo-800">View Fault Details</summary>
+                                        <pre class="mt-1 p-2 bg-slate-900 text-emerald-400 rounded-lg font-mono text-[10px] whitespace-pre-wrap max-w-xs max-h-32 overflow-y-auto">{{ row.violation_log }}</pre>
+                                    </details>
+                                    {% endif %}
+                                </div>
+                            </td>
+
+                            <!-- Grading Status (hidden for teachers) -->
+                            {% if user.role.value != 'TEACHER' %}
+                            <td class="p-3">
+                                {% if row.is_flagged %}
+                                <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-300">
+                                    Disqualified
+                                </span>
+                                {% elif row.status.value in ['SUBMITTED', 'TIMED_OUT'] %}
+                                    {% if row.is_passed is none %}
+                                    <div class="flex items-center space-x-2">
+                                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300 inline-flex items-center space-x-1 whitespace-nowrap">
+                                            <i class="fa-solid fa-clock-rotate-left text-[10px]"></i>
+                                            <span>Pending Grading</span>
+                                        </span>
+                                    </div>
+                                    {% elif row.is_passed %}
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                        ✓ PASS
+                                    </span>
+                                    {% else %}
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-black bg-red-100 text-red-800 border border-red-300">
+                                        ✗ FAIL
+                                    </span>
+                                    {% endif %}
+                                {% elif row.status.value == 'IN_PROGRESS' %}
+                                <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300 animate-pulse">
+                                    Writing Live...
+                                </span>
+                                {% else %}
+                                <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-300">
+                                    {{ row.status.value }}
+                                </span>
+                                {% endif %}
+                            </td>
+                            {% endif %}
+
+                            <!-- Submission Timestamp -->
+                            <td class="p-3 text-xs text-slate-500 font-mono">
+                                {{ row.submitted_at.strftime('%Y-%m-%d %H:%M') if row.submitted_at else 'In Progress' }}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="8" class="p-8 text-center text-slate-400 text-sm">
+                                No student examination submissions found for this scope.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Chart.js and Section Toggle Script -->
+<script>
+function switchReportsTab(tabName) {
+    const secGeneral = document.getElementById('sectionGeneralReport');
+    const secRoster = document.getElementById('sectionResultsRoster');
+    const btnGeneral = document.getElementById('btnTabGeneral');
+    const btnRoster = document.getElementById('btnTabRoster');
+
+    if (tabName === 'general') {
+        secGeneral.classList.remove('hidden');
+        secRoster.classList.add('hidden');
+        btnGeneral.className = "px-5 py-2.5 rounded-xl font-bold text-xs transition flex items-center space-x-2 bg-indigo-600 text-white shadow-md shadow-indigo-100";
+        btnRoster.className = "px-5 py-2.5 rounded-xl font-bold text-xs transition flex items-center space-x-2 bg-slate-100 text-slate-600 hover:bg-slate-200";
+    } else {
+        secGeneral.classList.add('hidden');
+        secRoster.classList.remove('hidden');
+        btnRoster.className = "px-5 py-2.5 rounded-xl font-bold text-xs transition flex items-center space-x-2 bg-indigo-600 text-white shadow-md shadow-indigo-100";
+        btnGeneral.className = "px-5 py-2.5 rounded-xl font-bold text-xs transition flex items-center space-x-2 bg-slate-100 text-slate-600 hover:bg-slate-200";
+    }
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+    // 1. Pass vs Fail Pie Chart
+    const ctxPie = document.getElementById('passFailPieChart');
+    if (ctxPie) {
+        new Chart(ctxPie, {
+            type: 'pie',
+            data: {
+                labels: ['Passed ({{ analytics.pass_rate }}%)', 'Failed ({{ analytics.fail_rate }}%)'],
+                datasets: [{
+                    data: [{{ analytics.pass_count }}, {{ analytics.fail_count }}],
+                    backgroundColor: [
+                        'rgba(16, 185, 129, 0.85)', // Emerald Green
+                        'rgba(239, 68, 68, 0.85)'   // Red
+                    ],
+                    borderColor: ['#10b981', '#ef4444'],
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { boxWidth: 14, font: { weight: 'bold', size: 12 } }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return ` ${context.label}: ${context.raw} Students`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // 2. Student Scores Line Graph
+    const ctxLine = document.getElementById('scoresLineGraph');
+    if (ctxLine) {
+        const labels = {{ analytics.line_labels | tojson }};
+        const scores = {{ analytics.line_scores | tojson }};
+
+        new Chart(ctxLine, {
+            type: 'line',
+            data: {
+                labels: labels.length > 0 ? labels : ['No Data'],
+                datasets: [
+                    {
+                        label: 'Candidate Score (%)',
+                        data: scores.length > 0 ? scores : [0],
+                        borderColor: '#4f46e5',
+                        backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                        fill: true,
+                        tension: 0.35,
+                        pointBackgroundColor: '#4f46e5',
+                        pointBorderColor: '#ffffff',
+                        pointBorderWidth: 2,
+                        pointRadius: 5,
+                        pointHoverRadius: 7
+                    },
+                    {
+                        label: 'Passing Benchmark (50%)',
+                        data: labels.map(() => 50),
+                        borderColor: 'rgba(239, 68, 68, 0.5)',
+                        borderDash: [5, 5],
+                        borderWidth: 2,
+                        fill: false,
+                        pointRadius: 0
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        min: 0,
+                        max: 100,
+                        ticks: { stepSize: 20, color: '#64748b' },
+                        grid: { color: '#f1f5f9' }
+                    },
+                    x: {
+                        ticks: { color: '#64748b', font: { size: 11 } },
+                        grid: { display: false }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: { boxWidth: 12, font: { size: 11 } }
+                    }
+                }
+            }
+        });
+    }
+
+    // Export dropdown toggle
+    const exportBtn = document.getElementById('exportMenu');
+    const exportDropdown = document.getElementById('exportDropdown');
+    if (exportBtn && exportDropdown) {
+        exportBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            exportDropdown.classList.toggle('hidden');
+        });
+        // Close on outside click
+        document.addEventListener('click', function (e) {
+            if (!exportBtn.contains(e.target) && !exportDropdown.contains(e.target)) {
+                exportDropdown.classList.add('hidden');
+            }
+        });
+        // Close on Escape key
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                exportDropdown.classList.add('hidden');
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

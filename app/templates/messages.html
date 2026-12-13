@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+
+{% block title %}Chat - SmartExam{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    {% macro render_message_bubble(m, current_user) %}
+    <div class="flex {% if m.sender_id == current_user.id %}justify-end{% else %}justify-start{% endif %}">
+        <div class="max-w-md px-4 py-2.5 rounded-2xl text-sm shadow-sm {% if m.sender_id == current_user.id %}bg-indigo-600 text-white rounded-br-none{% else %}bg-white text-slate-800 border border-slate-200 rounded-bl-none{% endif %}">
+            <div class="text-[10px] font-bold mb-1 {% if m.sender_id == current_user.id %}text-indigo-200{% else %}text-indigo-600{% endif %}">
+                {{ m.sender.full_name }} ({{ m.sender.role.value.replace('_', ' ') }})
+            </div>
+
+            {% if m.attachment_path %}
+                {% if m.attachment_type == 'image' %}
+                <a href="/messages/attachment/{{ m.id }}" target="_blank" class="block mb-2">
+                    <img src="/messages/attachment/{{ m.id }}" alt="{{ m.attachment_name }}" class="rounded-xl max-h-60 object-cover border border-white/20">
+                </a>
+                {% elif m.attachment_type == 'audio' %}
+                <div class="mb-2">
+                    <audio controls class="max-w-full h-9">
+                        <source src="/messages/attachment/{{ m.id }}">
+                    </audio>
+                </div>
+                {% else %}
+                <a href="/messages/attachment/{{ m.id }}" target="_blank"
+                   class="flex items-center space-x-3 p-2.5 mb-2 rounded-xl border transition {% if m.sender_id == current_user.id %}bg-indigo-700/70 border-indigo-400/40 hover:bg-indigo-700 text-white{% else %}bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-800{% endif %}">
+                    <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 {% if m.attachment_type == 'pdf' %}bg-red-100 text-red-600{% elif m.attachment_type == 'ppt' %}bg-amber-100 text-amber-600{% else %}bg-blue-100 text-blue-600{% endif %}">
+                        {% if m.attachment_type == 'pdf' %}<i class="fa-solid fa-file-pdf"></i>
+                        {% elif m.attachment_type == 'ppt' %}<i class="fa-solid fa-file-powerpoint"></i>
+                        {% else %}<i class="fa-solid fa-file-lines"></i>{% endif %}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="text-xs font-bold truncate">{{ m.attachment_name }}</div>
+                        <div class="text-[10px] opacity-75 font-mono">
+                            {{ (m.attachment_type or 'FILE') | upper }} &bull;
+                            {% if m.attachment_size >= 1048576 %}{{ (m.attachment_size / 1048576) | round(2) }} MB
+                            {% else %}{{ (m.attachment_size / 1024) | round(1) }} KB{% endif %}
+                        </div>
+                    </div>
+                    <i class="fa-solid fa-download text-xs opacity-80"></i>
+                </a>
+                {% endif %}
+            {% endif %}
+
+            {% if m.body %}
+            <p class="whitespace-pre-wrap">{{ m.body }}</p>
+            {% endif %}
+
+            <div class="text-[10px] mt-1 {% if m.sender_id == current_user.id %}text-indigo-200{% else %}text-slate-400{% endif %} text-right font-mono">
+                {{ m.created_at.strftime('%H:%M') }}
+            </div>
+        </div>
+    </div>
+    {% endmacro %}
+
+    {% macro render_chat_input(recipient_id, course_id='') %}
+    <form method="POST" action="/messages/send" enctype="multipart/form-data" id="chatSendForm" class="p-3 border-t border-slate-100 bg-white space-y-2">
+        <input type="hidden" name="recipient_id" value="{{ recipient_id }}">
+        <input type="hidden" name="course_id" value="{{ course_id }}">
+        <div id="attachmentPreviewBar" class="hidden px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-800 flex items-center justify-between">
+            <span id="attachmentFileName" class="font-semibold truncate"></span>
+            <button type="button" onclick="clearAttachment()" class="text-red-500 hover:text-red-700 font-bold ml-2">&times;</button>
+        </div>
+        <div class="flex items-center space-x-2">
+            <label title="Attach image, book/PDF, PPT, document, or audio"
+                   class="cursor-pointer p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition flex items-center justify-center">
+                <i class="fa-solid fa-paperclip"></i>
+                <input type="file" name="file" id="chatFileInput" class="hidden"
+                       accept="image/*,audio/*,.pdf,.ppt,.pptx,.doc,.docx,.txt,.xls,.xlsx,.csv,.zip"
+                       onchange="showAttachmentName(this)">
+            </label>
+            <button type="button" id="voiceRecordBtn" onclick="toggleVoiceRecord()" title="Record Voice Message"
+                    class="p-2.5 rounded-xl bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 transition flex items-center justify-center">
+                <i class="fa-solid fa-microphone"></i>
+            </button>
+            <input type="text" name="body" id="chatBodyInput" autofocus placeholder="Write a message or attach a file..."
+                   class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+            <button type="submit" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow transition flex items-center space-x-1.5">
+                <i class="fa-solid fa-paper-plane"></i>
+                <span>Send</span>
+            </button>
+        </div>
+    </form>
+    {% endmacro %}
+
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden grid grid-cols-1 md:grid-cols-3" style="height: 78vh;">
+
+        <div class="border-r border-slate-200 flex flex-col bg-slate-50/50">
+            <div class="p-4 border-b border-slate-200 bg-white space-y-3">
+                <h2 class="font-black text-slate-800 text-base flex items-center space-x-2">
+                    <i class="fa-solid fa-comments text-indigo-600"></i>
+                    <span>Chats</span>
+                </h2>
+                <form method="GET" action="/messages" class="flex items-center space-x-2">
+                    <input type="text" name="q" value="{{ search_query }}" placeholder="Search by full name (first &amp; second name)..."
+                           class="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 outline-none bg-slate-50">
+                    <button type="submit" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </button>
+                </form>
+            </div>
+
+            <div class="flex-1 overflow-y-auto divide-y divide-slate-100">
+                {% if search_query %}
+                <div class="px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50/70">
+                    Search Results ({{ search_results | length }})
+                </div>
+                {% for u in search_results %}
+                <a href="/messages?peer_id={{ u.id }}"
+                   class="block p-3.5 hover:bg-indigo-50 transition {% if active_peer and active_peer.id == u.id %}bg-indigo-50 border-l-4 border-indigo-600{% endif %}">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-slate-800 text-xs">{{ u.full_name }}</span>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-bold">{{ u.role.value.replace('_', ' ') }}</span>
+                    </div>
+                    {% if u.department %}
+                    <div class="text-[11px] text-slate-500 mt-0.5">{{ u.department }}</div>
+                    {% endif %}
+                </a>
+                {% else %}
+                <div class="p-4 text-xs text-slate-400 text-center">No users found with full name matching "{{ search_query }}".</div>
+                {% endfor %}
+                {% endif %}
+
+                <div class="px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-100/70">
+                    Active Conversations
+                </div>
+                {% for c in conversations %}
+                <a href="/messages?peer_id={{ c.peer.id }}"
+                   class="block p-3.5 hover:bg-white transition {% if active_peer and active_peer.id == c.peer.id %}bg-white border-l-4 border-indigo-600 shadow-sm{% endif %}">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-slate-800 text-xs">{{ c.peer.full_name }}</span>
+                        <span class="text-[10px] text-slate-400 font-mono">{{ c.last_time.strftime('%H:%M') }}</span>
+                    </div>
+                    <div class="flex justify-between items-center mt-1">
+                        <p class="text-xs text-slate-500 truncate pr-2">{{ c.last_message }}</p>
+                        {% if c.unread %}
+                        <span class="w-2 h-2 rounded-full bg-indigo-600 shrink-0"></span>
+                        {% endif %}
+                    </div>
+                </a>
+                {% else %}
+                <div class="p-6 text-xs text-slate-400 text-center">
+                    No active conversations yet. Search by full name above to start a chat.
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="md:col-span-2 flex flex-col bg-white">
+            {% if active_peer %}
+            <div class="p-4 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
+                <div>
+                    <h3 class="font-bold text-slate-800 text-sm">{{ active_peer.full_name }}</h3>
+                    <p class="text-[11px] text-slate-500">
+                        {{ active_peer.role.value.replace('_', ' ') }}
+                        {% if active_course %} &bull; {{ active_course.code }}: {{ active_course.title }}{% endif %}
+                        {% if active_peer.department %} &bull; {{ active_peer.department }}{% endif %}
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex-1 p-5 overflow-y-auto space-y-3 bg-slate-50/40" id="chatScrollBox">
+                {% for m in thread_messages %}
+                    {{ render_message_bubble(m, user) }}
+                {% else %}
+                <div class="h-full flex items-center justify-center text-slate-400 text-xs">
+                    No messages yet. Say hello or attach a file below!
+                </div>
+                {% endfor %}
+            </div>
+
+            {{ render_chat_input(active_peer.id, active_course.id if active_course else '') }}
+            {% else %}
+            <div class="flex-1 flex flex-col items-center justify-center text-slate-400 p-8 text-center">
+                <i class="fa-regular fa-comments text-4xl mb-3 text-slate-300"></i>
+                <p class="text-sm font-semibold text-slate-600">Select a conversation or search by full name to start chatting</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+</div>
+
+<script>
+const box = document.getElementById('chatScrollBox');
+if (box) { box.scrollTop = box.scrollHeight; }
+
+function showAttachmentName(input) {
+    const bar = document.getElementById('attachmentPreviewBar');
+    const lbl = document.getElementById('attachmentFileName');
+    if (input.files && input.files.length > 0) {
+        lbl.innerText = 'Attached: ' + input.files[0].name;
+        bar.classList.remove('hidden');
+    } else {
+        bar.classList.add('hidden');
+    }
+}
+
+function clearAttachment() {
+    const input = document.getElementById('chatFileInput');
+    if (input) input.value = '';
+    const bar = document.getElementById('attachmentPreviewBar');
+    if (bar) bar.classList.add('hidden');
+}
+
+let mediaRecorder = null;
+let audioChunks = [];
+async function toggleVoiceRecord() {
+    const btn = document.getElementById('voiceRecordBtn');
+    if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            audioChunks = [];
+            mediaRecorder = new MediaRecorder(stream);
+            mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+            mediaRecorder.onstop = () => {
+                const blob = new Blob(audioChunks, { type: 'audio/webm' });
+                const file = new File([blob], 'voice_message_' + Date.now() + '.webm', { type: 'audio/webm' });
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                const input = document.getElementById('chatFileInput');
+                input.files = dt.files;
+                showAttachmentName(input);
+                stream.getTracks().forEach(t => t.stop());
+            };
+            mediaRecorder.start();
+            btn.classList.add('bg-rose-600', 'text-white', 'animate-pulse');
+            btn.classList.remove('bg-slate-100', 'text-slate-600');
+        } catch (err) {
+            alert('Microphone access denied or unavailable.');
+        }
+    } else {
+        mediaRecorder.stop();
+        btn.classList.remove('bg-rose-600', 'text-white', 'animate-pulse');
+        btn.classList.add('bg-slate-100', 'text-slate-600');
+    }
+}
+</script>
+{% endblock %}
+```[cite: 8]
+
+Once you save `messages.html` and hit `Ctrl + F5` on `/messages`, test searching by a user's first name, second name, or full name—and let me know what you want to tackle next!

@@ -1,0 +1,675 @@
+{% extends "base.html" %}
+
+{% block title %}Student Exam Portal - SmartExam{% endblock %}
+
+{% block content %}
+{% set current_view = request.query_params.get('view') %}
+<div class="space-y-6">
+
+    {% if show_welcome_banner %}
+    <div class="bg-gradient-to-r from-emerald-700 to-teal-700 text-white p-4 rounded-2xl shadow-sm flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center text-xl">
+                <i class="fa-solid fa-hand-sparkles"></i>
+            </div>
+            <div>
+                <h2 class="font-bold text-base">Welcome to the Examination Management Portal, {{ user.full_name }}!</h2>
+                <p class="text-xs text-emerald-100">Your student account is ready. This welcome message will automatically hide after 24 hours.</p>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Student Official Registrar Card Banner -->
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+        <div>
+            <div class="flex flex-wrap items-center gap-2">
+                <h1 class="text-2xl font-black text-slate-800 tracking-tight">{{ user.full_name }}</h1>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 border border-indigo-200 font-mono">
+                    ID: {{ user.student_id_number or 'Unassigned' }}
+                </span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 font-sans">
+                    <i class="fa-solid fa-graduation-cap mr-1"></i> {{ user.grade_level or 'Registered Student' }}
+                </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span><i class="fa-solid fa-building-columns mr-1 text-slate-400"></i>Department: <strong class="text-slate-700">{{ user.department or 'General Academics' }}</strong></span>
+                <span>&bull;</span>
+                <span><i class="fa-solid fa-envelope mr-1 text-slate-400"></i>{{ user.email }}</span>
+                <span>&bull;</span>
+                <span class="text-emerald-600 font-semibold"><i class="fa-solid fa-check-circle mr-1"></i>Pre-Registered in University Database</span>
+            </p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+            <a href="/live-class" class="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center space-x-2">
+                <i class="fa-solid fa-chalkboard text-xs"></i>
+                <span>Online Class</span>
+            </a>
+        </div>
+    </div>
+
+    {% if announcements and current_view != 'library' %}
+    <div id="notices" class="bg-white border border-slate-200 p-5 rounded-2xl shadow-sm space-y-3">
+        <div class="flex items-center space-x-2 text-teal-800 text-xs font-bold uppercase tracking-wider">
+            <i class="fa-solid fa-bullhorn"></i>
+            <span>School &amp; Examination Notices &amp; Bulletins</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {% for a in announcements %}
+            <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs">
+                <div class="flex justify-between items-start mb-1">
+                    <strong class="text-slate-800 font-bold text-sm">{{ a.title }}</strong>
+                    <span class="text-[10px] text-teal-700 uppercase font-mono">{{ a.created_at.strftime('%b %d, %H:%M') }}</span>
+                </div>
+                <div class="text-slate-600 overflow-x-auto">{{ a.message | safe }}</div>
+                <div class="mt-2 text-[10px] text-slate-400">Notice from Administration &bull; {{ a.sender.full_name }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if current_view == 'exams' %}
+    <div id="active-exams" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <div class="flex items-center space-x-2 text-teal-700 text-xs font-bold uppercase tracking-wider mb-2">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>Live Examination Hall</span>
+        </div>
+        <h2 class="text-xl font-black text-slate-800">Active Exams Scheduled for You</h2>
+        <p class="text-xs text-slate-500 mt-1">Click to enter your secure exam room. Autosave is enabled automatically.</p>
+
+        <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+            {% for exam in active_exams %}
+            {% set ended_session = ended_sessions_map.get(exam.id) %}
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-5 flex flex-col justify-between hover:border-teal-400 transition">
+                <div>
+                    <div class="flex justify-between items-start">
+                        <span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                            {{ exam.course.code }}
+                        </span>
+                        {% if ended_session and ended_session.status.value == 'TIMED_OUT' and ended_session.is_flagged %}
+                        <span class="px-2 py-0.5 rounded text-xs font-bold bg-red-100 text-red-800 border border-red-300">
+                            <i class="fa-solid fa-ban mr-1"></i>Disqualified by Proctor
+                        </span>
+                        {% elif ended_session and ended_session.status.value == 'TIMED_OUT' %}
+                        <span class="px-2 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                            <i class="fa-solid fa-clock mr-1"></i>Time Expired
+                        </span>
+                        {% else %}
+                        <span class="text-xs font-mono text-emerald-700 font-bold">
+                            <i class="fa-regular fa-clock mr-1"></i>{{ exam.duration_minutes }} Minutes
+                        </span>
+                        {% endif %}
+                    </div>
+                    <h3 class="text-lg font-bold text-slate-800 mt-2">{{ exam.title }}</h3>
+                    <p class="text-xs text-slate-500 mt-1 line-clamp-2">{{ exam.description or 'No instructions provided.' }}</p>
+                </div>
+
+                <div class="mt-5 pt-4 border-t border-slate-200 flex justify-between items-center">
+                    <span class="text-xs text-slate-500">{{ exam.questions|length }} Questions</span>
+                    {% if ended_session and ended_session.is_flagged %}
+                    <span class="px-4 py-2 bg-red-100 text-red-700 font-bold text-xs rounded-xl border border-red-300 cursor-not-allowed flex items-center space-x-2">
+                        <i class="fa-solid fa-lock text-[10px]"></i>
+                        <span>Access Revoked</span>
+                    </span>
+                    {% elif ended_session and ended_session.status.value == 'TIMED_OUT' %}
+                    <span class="px-4 py-2 bg-slate-200 text-slate-600 font-bold text-xs rounded-xl border border-slate-300 cursor-not-allowed flex items-center space-x-2">
+                        <i class="fa-solid fa-hourglass-end text-[10px]"></i>
+                        <span>Time Expired</span>
+                    </span>
+                    {% else %}
+                    <a href="/student/exam/{{ exam.id }}" class="px-5 py-2 bg-teal-700 hover:bg-teal-800 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center space-x-2">
+                        <span>Enter Exam Room</span>
+                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+            {% else %}
+            <div class="col-span-2 p-8 text-center text-slate-500 text-sm bg-slate-50 rounded-xl border border-slate-200">
+                <i class="fa-solid fa-calendar-check text-3xl mb-2 text-teal-600"></i>
+                <p>No active exams scheduled right now for your enrolled courses.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if current_view == 'results' %}
+    <div id="completed-exams" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-5 border-b border-slate-100 bg-slate-50/60">
+            <h3 class="font-bold text-slate-800 text-base">Completed Exams & Performance Slips</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Official scores evaluated by your instructors</p>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="bg-slate-100/70 text-slate-600 text-xs uppercase tracking-wider">
+                        <th class="p-3 pl-5">Course</th>
+                        <th class="p-3">Exam Paper</th>
+                        <th class="p-3">Score</th>
+                        <th class="p-3">Percentage</th>
+                        <th class="p-3">Evaluation</th>
+                        <th class="p-3">Handed In At</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for s in completed_sessions %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="p-3 pl-5 font-bold text-slate-700">{{ s.exam.course.code }}</td>
+                        <td class="p-3 font-semibold text-slate-800">{{ s.exam.title }}</td>
+                        <td class="p-3 font-mono font-bold text-slate-800">{% if s.total_score is not none %}{{ s.total_score }} / 100{% else %}—{% endif %}</td>
+                        <td class="p-3 font-mono text-xs">{% if s.total_score is not none %}{{ s.total_score }}%{% else %}—{% endif %}</td>
+                        <td class="p-3">
+                            {% if s.total_score is none %}
+                            <span class="px-2.5 py-1 rounded-full text-xs font-black bg-amber-100 text-amber-800 border border-amber-300">
+                                ⏳ AWAITING GRADING
+                            </span>
+                            {% elif s.is_passed %}
+                            <span class="px-2.5 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                ✓ PASSED
+                            </span>
+                            {% else %}
+                            <span class="px-2.5 py-1 rounded-full text-xs font-black bg-red-100 text-red-800 border border-red-300">
+                                ✗ FAILED
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="p-3 text-xs text-slate-500 font-mono">
+                            {{ s.submitted_at.strftime('%Y-%m-%d %H:%M') if s.submitted_at else '—' }}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="p-6 text-center text-slate-400 text-sm">No exam submissions recorded yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if current_view == 'library' %}
+    <div id="library-books" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50/70">
+            <div class="flex items-center space-x-3">
+                <span class="p-2.5 bg-teal-700 text-white rounded-xl shadow-sm">
+                    <i class="fa-solid fa-book-open-reader text-base"></i>
+                </span>
+                <div>
+                    <h3 class="font-extrabold text-slate-800 text-lg">Digital Library</h3>
+                    <p class="text-xs text-slate-500">
+                        Enrolled subjects for <strong>{{ user.grade_level or 'Your Grade' }}</strong>{% if user.section %} &bull; <strong>{{ user.section }}</strong>{% endif %} &rarr; Click a subject to view uploaded materials.
+                    </p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                    {{ enrolled_subjects | length }} Subjects
+                </span>
+                <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                    {{ library_books | length }} Materials
+                </span>
+            </div>
+        </div>
+
+        <div class="p-5">
+            {% if library_hierarchy %}
+            <ul class="space-y-3" id="studentDashboardSubjectList">
+                {% for subj_grp in library_hierarchy %}
+                {% set subj_panel_id = 'dash-lib-subj-' ~ loop.index %}
+                {% set subj_chevron_id = 'dash-lib-chev-' ~ loop.index %}
+                {% set subj_mats = subj_grp.materials if (subj_grp.materials is defined and subj_grp.materials is iterable and not (subj_grp.materials is callable)) else [] %}
+
+                <li class="border border-slate-200 rounded-xl bg-slate-50/60 overflow-hidden">
+                    <button type="button"
+                            onclick="toggleDashboardLibraryPanel('{{ subj_panel_id }}', '{{ subj_chevron_id }}')"
+                            class="w-full flex items-center justify-between px-4 py-3.5 bg-white hover:bg-slate-50 transition text-left">
+                        <span class="font-bold text-sm text-slate-800 flex items-center gap-2.5">
+                            <i class="fa-solid fa-book-open text-teal-700"></i>
+                            <span>{{ subj_grp.subject }}</span>
+                        </span>
+                        <span class="text-xs font-semibold text-slate-500 flex items-center gap-2">
+                            <span>{{ subj_mats | length }} material(s)</span>
+                            <i id="{{ subj_chevron_id }}" class="fa-solid fa-chevron-down text-xs transition-transform"></i>
+                        </span>
+                    </button>
+
+                    <div id="{{ subj_panel_id }}" class="hidden px-4 py-4 border-t border-slate-200 bg-slate-50">
+                        {% if subj_mats %}
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                            {% for mat in subj_mats %}
+                            {% set safe_stream_url = ('/library/watch/' ~ mat.id) if mat.is_youtube else (mat.stream_url or ('/library/file/' ~ mat.id ~ '?inline=1')) %}
+                            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-col justify-between gap-3 hover:border-teal-400 transition">
+                                <div class="min-w-0 cursor-pointer" onclick="openStudentPortalModalById('{{ mat.id }}')">
+                                    <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+                                        <span class="px-2 py-0.5 rounded text-[10px] font-bold border {{ mat.badge_classes or 'bg-indigo-100 text-indigo-800 border-indigo-200' }}">
+                                            <i class="{{ mat.icon_class or 'fa-solid fa-book' }} mr-1"></i>{{ mat.kind_label or mat.media_category or 'MATERIAL' }}
+                                        </span>
+                                        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                                            {{ mat.section or 'All Sections' }}
+                                        </span>
+                                    </div>
+                                    <div class="font-bold text-sm text-slate-800 hover:text-teal-700">{{ mat.title }}</div>
+                                    {% if mat.description %}
+                                    <p class="text-xs text-slate-500 mt-1 line-clamp-2">{{ mat.description }}</p>
+                                    {% endif %}
+                                </div>
+                                <div class="flex items-center justify-between pt-2.5 border-t border-slate-100 gap-2">
+                                    <button type="button"
+                                            onclick="openStudentPortalModalById('{{ mat.id }}')"
+                                            class="px-3.5 py-1.5 rounded-lg text-xs font-bold shadow-sm transition {{ mat.open_btn_classes or 'bg-teal-700 hover:bg-teal-800 text-white' }}">
+                                        Open in Portal
+                                    </button>
+                                    {% if not mat.is_youtube and mat.download_url %}
+                                    <a href="{{ mat.download_url }}" download
+                                       class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition">
+                                        Download
+                                    </a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <script>
+                            (function () {
+                                window.STU_DASH_LIBRARY_MAP = window.STU_DASH_LIBRARY_MAP || {};
+                                const rawFname = {{ (mat.filename or mat.original_filename or "")|tojson }};
+                                const extMatch = (rawFname || "").match(/(\.[A-Za-z0-9]+)$/);
+                                const extVal = ({{ (mat.ext or "")|tojson }} || (extMatch ? extMatch[1].toLowerCase() : "")).toLowerCase();
+                                const rawYt = {{ (mat.youtube_url or "")|tojson }};
+                                let ytId = {{ (mat.youtube_video_id or "")|tojson }};
+                                if (!ytId && rawYt) {
+                                    const m = rawYt.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);
+                                    if (m) ytId = m[1];
+                                }
+                                const isYt = Boolean({{ (mat.is_youtube or false)|tojson }} || ytId);
+                                window.STU_DASH_LIBRARY_MAP[String({{ mat.id|tojson }})] = {
+                                    id: {{ mat.id|tojson }},
+                                    title: {{ (mat.title or "Study Material")|tojson }},
+                                    subject: {{ (mat.subject or subj_grp.subject or "")|tojson }},
+                                    grade_level: {{ (mat.grade_level or user.grade_level or "")|tojson }},
+                                    section: {{ (mat.section or "")|tojson }},
+                                    teacher_name: {{ (mat.teacher_name or "")|tojson }},
+                                    filename: rawFname || {{ (mat.title or "Document")|tojson }},
+                                    ext: extVal,
+                                    viewer_type: {{ (mat.viewer_type or "")|tojson }},
+                                    media_category: {{ (mat.media_category or "book")|tojson }},
+                                    kind_label: {{ (mat.kind_label or mat.media_category or "MATERIAL")|tojson }},
+                                    is_youtube: isYt,
+                                    embed_url: {{ (mat.embed_url or "")|tojson }} || (ytId ? `https://www.youtube-nocookie.com/embed/${ytId}?rel=0&modestbranding=1&iv_load_policy=3` : ""),
+                                    stream_url: {{ safe_stream_url|tojson }},
+                                    download_url: {{ (mat.download_url or "")|tojson }}
+                                };
+                            })();
+                            </script>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <p class="text-xs text-slate-400 py-1">No uploaded materials in {{ subj_grp.subject }} for your grade level and section.</p>
+                        {% endif %}
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="text-xs text-slate-500">
+                No enrolled subjects or uploaded study materials found yet.
+            </p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Built-In Portal Player Modal (Video, Audio, Book/PDF/Text, Image, YouTube) -->
+    <div id="studentPortalModal"
+         class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md items-center justify-center p-2 sm:p-5 overflow-y-auto"
+         role="dialog" aria-modal="true" aria-labelledby="studentPortalModalTitle">
+        <div id="stuDashViewerShell"
+             class="bg-slate-900 text-slate-100 rounded-2xl shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-700/80 my-auto">
+            <div class="px-4 sm:px-6 py-3.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <span id="stuDashBadge"
+                          class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 shrink-0">
+                        MATERIAL
+                    </span>
+                    <div class="min-w-0">
+                        <span id="studentPortalModalTitle" class="font-extrabold text-sm sm:text-base text-white truncate block">Study Material</span>
+                        <span id="stuDashMeta" class="text-[11px] text-slate-400 truncate block"></span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <a id="stuDashDownloadBtn" href="#" download
+                       class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition">
+                        <i class="fa-solid fa-download text-indigo-400"></i>
+                        <span>Download</span>
+                    </a>
+                    <button type="button" onclick="toggleStuDashFullscreen()" title="Fullscreen"
+                            class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition">
+                        <i class="fa-solid fa-expand"></i>
+                    </button>
+                    <button type="button" onclick="closeStudentPortalModal()" title="Close (Esc)"
+                            class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold transition">
+                        &times; Close
+                    </button>
+                </div>
+            </div>
+
+            <div id="studentPortalModalBody" class="flex-1 min-h-[360px] bg-slate-950 flex flex-col overflow-auto">
+                <!-- Video Stage -->
+                <div id="stuDashStageVideo" class="hidden relative w-full flex-1 min-h-[380px] bg-black items-center justify-center select-none">
+                    <video id="stuDashVideoEl" controls playsinline preload="metadata"
+                           class="w-full max-h-[70vh] object-contain bg-black cursor-pointer"
+                           onclick="stuDashTogglePlay('video')"></video>
+                    <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/75 to-transparent pt-8 pb-3 px-4 space-y-2">
+                        <div class="w-full h-2 rounded-full bg-slate-700/90 overflow-hidden cursor-pointer"
+                             onclick="stuDashSeek(event, 'video', this)">
+                            <div id="stuDashVideoBar" class="h-full bg-indigo-500 w-0"></div>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-200">
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="stuDashTogglePlay('video')" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center">
+                                    <i id="stuDashVideoPlayIcon" class="fa-solid fa-play"></i>
+                                </button>
+                                <button type="button" onclick="stuDashSkip('video', -10)" class="px-2 py-1 rounded hover:bg-white/10 text-[11px] font-bold">-10s</button>
+                                <button type="button" onclick="stuDashSkip('video', 10)" class="px-2 py-1 rounded hover:bg-white/10 text-[11px] font-bold">+10s</button>
+                                <span class="font-mono text-[11px] text-slate-300"><span id="stuDashVideoCur">00:00</span> / <span id="stuDashVideoDur">00:00</span></span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input type="range" min="0" max="1" step="0.05" value="1" oninput="stuDashVol('video', this.value)" class="w-16 accent-indigo-500">
+                                <select onchange="stuDashSpeed('video', this.value)" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold">
+                                    <option value="0.75">0.75x</option>
+                                    <option value="1" selected>1x</option>
+                                    <option value="1.25">1.25x</option>
+                                    <option value="1.5">1.5x</option>
+                                    <option value="2">2x</option>
+                                </select>
+                                <button type="button" onclick="stuDashLoop('video', this)" class="px-2 py-1 rounded bg-white/5 hover:bg-white/15 text-[11px] font-bold">Loop</button>
+                                <button type="button" onclick="stuDashPiP()" class="px-2 py-1 rounded bg-white/5 hover:bg-white/15 text-[11px] font-bold">PiP</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Audio Stage -->
+                <div id="stuDashStageAudio" class="hidden w-full flex-1 items-center justify-center p-6 sm:p-10 bg-gradient-to-br from-slate-950 via-indigo-950/35 to-slate-900">
+                    <audio id="stuDashAudioEl" controls preload="metadata" class="hidden"></audio>
+                    <div class="w-full max-w-2xl rounded-2xl bg-slate-900/90 border border-slate-700/70 p-6 sm:p-8 shadow-2xl space-y-6">
+                        <div class="flex items-center gap-4">
+                            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-lg shrink-0">
+                                <i class="fa-solid fa-headphones text-2xl"></i>
+                            </div>
+                            <div>
+                                <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-400">Portal Audio Player</div>
+                                <h4 id="stuDashAudioTitle" class="text-base sm:text-lg font-extrabold text-white">Audio Lesson</h4>
+                                <p id="stuDashAudioSub" class="text-xs text-slate-400"></p>
+                            </div>
+                        </div>
+                        <div class="space-y-1.5">
+                            <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden cursor-pointer" onclick="stuDashSeek(event, 'audio', this)">
+                                <div id="stuDashAudioBar" class="h-full bg-gradient-to-r from-indigo-500 to-purple-500 w-0"></div>
+                            </div>
+                            <div class="flex justify-between font-mono text-[11px] text-slate-400">
+                                <span id="stuDashAudioCur">00:00</span>
+                                <span id="stuDashAudioDur">00:00</span>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex items-center gap-2.5">
+                                <button type="button" onclick="stuDashSkip('audio', -10)" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700">-10s</button>
+                                <button type="button" onclick="stuDashTogglePlay('audio')" class="w-12 h-12 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center shadow-lg">
+                                    <i id="stuDashAudioPlayIcon" class="fa-solid fa-play ml-0.5"></i>
+                                </button>
+                                <button type="button" onclick="stuDashSkip('audio', 10)" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700">+10s</button>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input type="range" min="0" max="1" step="0.05" value="1" oninput="stuDashVol('audio', this.value)" class="w-16 accent-indigo-500">
+                                <select onchange="stuDashSpeed('audio', this.value)" class="bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold">
+                                    <option value="0.75">0.75x</option>
+                                    <option value="1" selected>1x</option>
+                                    <option value="1.25">1.25x</option>
+                                    <option value="1.5">1.5x</option>
+                                    <option value="2">2x</option>
+                                </select>
+                                <button type="button" onclick="stuDashLoop('audio', this)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700">Loop</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Book / Document Stage -->
+                <div id="stuDashStageBook" class="hidden w-full flex-1 flex-col bg-slate-900 min-h-[420px]">
+                    <div class="flex items-center justify-between px-4 py-2 bg-slate-800/90 border-b border-slate-700 text-xs">
+                        <span id="stuDashBookFname" class="text-slate-300 font-semibold truncate"></span>
+                        <div id="stuDashTextControls" class="hidden items-center gap-1.5">
+                            <button type="button" onclick="stuDashFont(-2)" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 font-bold">A-</button>
+                            <button type="button" onclick="stuDashFont(2)" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 font-bold">A+</button>
+                            <button type="button" onclick="stuDashPaper()" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 font-bold">Paper / Dark</button>
+                        </div>
+                    </div>
+                    <div id="stuDashPdfWrap" class="hidden flex-1 w-full h-[64vh] bg-slate-950">
+                        <iframe id="stuDashPdfIframe" src="" class="w-full h-full border-0 bg-white" title="Book Viewer"></iframe>
+                    </div>
+                    <div id="stuDashTextWrap" class="hidden flex-1 w-full h-[64vh] overflow-auto p-5 sm:p-8 bg-slate-950">
+                        <pre id="stuDashTextPre" class="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-slate-200 max-w-4xl mx-auto rounded-xl p-5 bg-slate-900 border border-slate-800"></pre>
+                    </div>
+                    <div id="stuDashDocWrap" class="hidden flex-1 w-full items-center justify-center p-8 bg-slate-950">
+                        <div class="max-w-md w-full rounded-2xl bg-slate-900 border border-slate-700 p-6 text-center space-y-4">
+                            <h4 id="stuDashDocTitle" class="text-base font-extrabold text-white">Document</h4>
+                            <p id="stuDashDocSub" class="text-xs text-slate-400"></p>
+                            <a id="stuDashDocLink" href="#" download class="inline-block px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold">
+                                Open / Download Document
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Image Stage -->
+                <div id="stuDashStageImage" class="hidden w-full flex-1 flex-col bg-slate-950 min-h-[400px]">
+                    <div class="flex items-center justify-center gap-2 px-4 py-2 bg-slate-900 border-b border-slate-800 text-xs">
+                        <button type="button" onclick="stuDashZoom(-0.25)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 font-bold">-</button>
+                        <span id="stuDashZoomLbl" class="font-mono text-slate-300 px-2">100%</span>
+                        <button type="button" onclick="stuDashZoom(0.25)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 font-bold">+</button>
+                        <button type="button" onclick="stuDashResetImg()" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 font-bold">Reset</button>
+                        <button type="button" onclick="stuDashRotateImg()" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 font-bold">Rotate 90&deg;</button>
+                    </div>
+                    <div class="flex-1 flex items-center justify-center p-4 overflow-auto">
+                        <img id="stuDashImgEl" src="" alt="" class="max-h-[62vh] max-w-full object-contain rounded-lg transition-transform duration-150">
+                    </div>
+                </div>
+
+                <!-- YouTube Stage -->
+                <div id="stuDashStageYoutube" class="hidden w-full flex-1 flex-col bg-black min-h-[400px]">
+                    <iframe id="stuDashYtIframe" src="" class="w-full h-[64vh] border-0"
+                            title="Portal YouTube Player"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+                            allowfullscreen></iframe>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        window.STU_DASH_LIBRARY_MAP = window.STU_DASH_LIBRARY_MAP || {};
+        let _stuDashFontPx = 14;
+        let _stuDashPaper = false;
+        let _stuDashScale = 1;
+        let _stuDashDeg = 0;
+
+        function toggleDashboardLibraryPanel(panelId, chevronId) {
+            const panel = document.getElementById(panelId);
+            const chevron = document.getElementById(chevronId);
+            if (!panel) return;
+            panel.classList.toggle("hidden");
+            if (chevron) chevron.classList.toggle("rotate-180");
+        }
+
+        function stuDashFmt(sec) {
+            if (!isFinite(sec) || sec < 0) return "00:00";
+            const s = Math.floor(sec);
+            const m = Math.floor(s / 60);
+            const r = s % 60;
+            return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+        }
+
+        function stuDashHideStages() {
+            ["stuDashStageVideo", "stuDashStageAudio", "stuDashStageBook", "stuDashStageImage", "stuDashStageYoutube",
+             "stuDashPdfWrap", "stuDashTextWrap", "stuDashDocWrap", "stuDashTextControls"].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) { el.classList.add("hidden"); el.classList.remove("flex"); }
+            });
+            const v = document.getElementById("stuDashVideoEl");
+            if (v) { v.pause(); v.removeAttribute("src"); v.load(); }
+            const a = document.getElementById("stuDashAudioEl");
+            if (a) { a.pause(); a.removeAttribute("src"); a.load(); }
+            const y = document.getElementById("stuDashYtIframe");
+            if (y) y.src = "";
+            const p = document.getElementById("stuDashPdfIframe");
+            if (p) p.src = "";
+        }
+
+        function openStudentPortalModalById(id) {
+            const item = window.STU_DASH_LIBRARY_MAP[String(id)];
+            if (!item) return;
+            stuDashHideStages();
+
+            document.getElementById("studentPortalModalTitle").textContent = item.title || "Study Material";
+            document.getElementById("stuDashBadge").textContent = (item.kind_label || item.media_category || "MATERIAL").toUpperCase();
+            document.getElementById("stuDashMeta").textContent = [item.subject, item.section, item.teacher_name ? `By ${item.teacher_name}` : ""].filter(Boolean).join(" • ");
+
+            const dl = document.getElementById("stuDashDownloadBtn");
+            if (item.download_url && !item.is_youtube) {
+                dl.href = item.download_url;
+                dl.classList.remove("hidden"); dl.classList.add("inline-flex");
+            } else {
+                dl.classList.add("hidden"); dl.classList.remove("inline-flex");
+            }
+
+            const ext = (item.ext || "").toLowerCase();
+            const vtype = (item.viewer_type || item.media_category || "").toLowerCase();
+            const stream = item.stream_url || `/library/file/${item.id}?inline=1`;
+
+            if (item.is_youtube && item.embed_url) {
+                const st = document.getElementById("stuDashStageYoutube");
+                st.classList.remove("hidden"); st.classList.add("flex");
+                document.getElementById("stuDashYtIframe").src = item.embed_url;
+            } else if (vtype === "video" || [".mp4", ".webm", ".mov", ".ogg"].includes(ext)) {
+                const st = document.getElementById("stuDashStageVideo");
+                st.classList.remove("hidden"); st.classList.add("flex");
+                const v = document.getElementById("stuDashVideoEl");
+                v.src = stream;
+                v.play().catch(() => {});
+            } else if (vtype === "audio" || [".mp3", ".wav", ".m4a", ".aac"].includes(ext)) {
+                const st = document.getElementById("stuDashStageAudio");
+                st.classList.remove("hidden"); st.classList.add("flex");
+                document.getElementById("stuDashAudioTitle").textContent = item.title || "Audio Lesson";
+                document.getElementById("stuDashAudioSub").textContent = item.subject || "";
+                const a = document.getElementById("stuDashAudioEl");
+                a.src = stream;
+                a.play().catch(() => {});
+            } else if (vtype === "image" || vtype === "diagram" || [".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"].includes(ext)) {
+                const st = document.getElementById("stuDashStageImage");
+                st.classList.remove("hidden"); st.classList.add("flex");
+                stuDashResetImg();
+                const img = document.getElementById("stuDashImgEl");
+                img.alt = item.title || "Diagram";
+                img.src = stream;
+            } else {
+                const st = document.getElementById("stuDashStageBook");
+                st.classList.remove("hidden"); st.classList.add("flex");
+                document.getElementById("stuDashBookFname").textContent = item.filename || item.title || "Document";
+                if (ext === ".pdf" || vtype === "pdf") {
+                    document.getElementById("stuDashPdfWrap").classList.remove("hidden");
+                    document.getElementById("stuDashPdfIframe").src = stream;
+                } else if ([".txt", ".csv", ".md", ".json", ".log"].includes(ext) || vtype === "txt") {
+                    document.getElementById("stuDashTextWrap").classList.remove("hidden");
+                    const tc = document.getElementById("stuDashTextControls");
+                    tc.classList.remove("hidden"); tc.classList.add("flex");
+                    const pre = document.getElementById("stuDashTextPre");
+                    pre.textContent = "Loading content...";
+                    fetch(stream).then(r => r.text()).then(t => { pre.textContent = t; }).catch(() => { pre.textContent = "Unable to preview text inline."; });
+                } else {
+                    const dc = document.getElementById("stuDashDocWrap");
+                    dc.classList.remove("hidden"); dc.classList.add("flex");
+                    document.getElementById("stuDashDocTitle").textContent = item.title || "Document";
+                    document.getElementById("stuDashDocSub").textContent = item.filename || "";
+                    document.getElementById("stuDashDocLink").href = item.download_url || stream;
+                }
+            }
+
+            const modal = document.getElementById("studentPortalModal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function closeStudentPortalModal() {
+            stuDashHideStages();
+            const modal = document.getElementById("studentPortalModal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+            if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        }
+
+        function toggleStuDashFullscreen() {
+            const sh = document.getElementById("stuDashViewerShell");
+            if (!document.fullscreenElement && sh && sh.requestFullscreen) sh.requestFullscreen().catch(() => {});
+            else if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        }
+
+        function stuDashMedia(kind) {
+            return kind === "audio" ? document.getElementById("stuDashAudioEl") : document.getElementById("stuDashVideoEl");
+        }
+        function stuDashTogglePlay(kind) { const el = stuDashMedia(kind); if (el) (el.paused ? el.play().catch(() => {}) : el.pause()); }
+        function stuDashSkip(kind, d) { const el = stuDashMedia(kind); if (el && isFinite(el.duration)) el.currentTime = Math.max(0, Math.min(el.duration, el.currentTime + d)); }
+        function stuDashSeek(e, kind, bar) { const el = stuDashMedia(kind); if (!el || !isFinite(el.duration)) return; const r = bar.getBoundingClientRect(); el.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * el.duration; }
+        function stuDashVol(kind, v) { const el = stuDashMedia(kind); if (el) el.volume = parseFloat(v); }
+        function stuDashSpeed(kind, s) { const el = stuDashMedia(kind); if (el) el.playbackRate = parseFloat(s) || 1; }
+        function stuDashLoop(kind, btn) { const el = stuDashMedia(kind); if (!el) return; el.loop = !el.loop; btn.classList.toggle("bg-indigo-600", el.loop); btn.classList.toggle("text-white", el.loop); }
+        function stuDashPiP() { const v = document.getElementById("stuDashVideoEl"); if (!v) return; if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {}); else if (v.requestPictureInPicture) v.requestPictureInPicture().catch(() => {}); }
+        function stuDashFont(d) { _stuDashFontPx = Math.max(11, Math.min(26, _stuDashFontPx + d)); document.getElementById("stuDashTextPre").style.fontSize = `${_stuDashFontPx}px`; }
+        function stuDashPaper() {
+            _stuDashPaper = !_stuDashPaper;
+            const pre = document.getElementById("stuDashTextPre");
+            pre.classList.toggle("bg-amber-50", _stuDashPaper); pre.classList.toggle("text-slate-900", _stuDashPaper);
+            pre.classList.toggle("bg-slate-900", !_stuDashPaper); pre.classList.toggle("text-slate-200", !_stuDashPaper);
+        }
+        function stuDashApplyImg() {
+            document.getElementById("stuDashImgEl").style.transform = `scale(${_stuDashScale}) rotate(${_stuDashDeg}deg)`;
+            document.getElementById("stuDashZoomLbl").textContent = `${Math.round(_stuDashScale * 100)}%`;
+        }
+        function stuDashZoom(d) { _stuDashScale = Math.max(0.25, Math.min(4, _stuDashScale + d)); stuDashApplyImg(); }
+        function stuDashResetImg() { _stuDashScale = 1; _stuDashDeg = 0; stuDashApplyImg(); }
+        function stuDashRotateImg() { _stuDashDeg = (_stuDashDeg + 90) % 360; stuDashApplyImg(); }
+
+        (function () {
+            const v = document.getElementById("stuDashVideoEl");
+            if (v) {
+                ["play", "pause", "ended"].forEach(ev => v.addEventListener(ev, () => {
+                    document.getElementById("stuDashVideoPlayIcon").className = (!v.paused && !v.ended) ? "fa-solid fa-pause" : "fa-solid fa-play";
+                }));
+                v.addEventListener("timeupdate", () => {
+                    document.getElementById("stuDashVideoBar").style.width = v.duration ? `${(v.currentTime / v.duration) * 100}%` : "0%";
+                    document.getElementById("stuDashVideoCur").textContent = stuDashFmt(v.currentTime);
+                    document.getElementById("stuDashVideoDur").textContent = stuDashFmt(v.duration);
+                });
+            }
+            const a = document.getElementById("stuDashAudioEl");
+            if (a) {
+                ["play", "pause", "ended"].forEach(ev => a.addEventListener(ev, () => {
+                    document.getElementById("stuDashAudioPlayIcon").className = (!a.paused && !a.ended) ? "fa-solid fa-pause" : "fa-solid fa-play";
+                }));
+                a.addEventListener("timeupdate", () => {
+                    document.getElementById("stuDashAudioBar").style.width = a.duration ? `${(a.currentTime / a.duration) * 100}%` : "0%";
+                    document.getElementById("stuDashAudioCur").textContent = stuDashFmt(a.currentTime);
+                    document.getElementById("stuDashAudioDur").textContent = stuDashFmt(a.duration);
+                });
+            }
+            document.addEventListener("keydown", e => {
+                if (e.key === "Escape") closeStudentPortalModal();
+            });
+        })();
+    </script>
+    {% endif %}
+
+</div>
+{% endblock %}

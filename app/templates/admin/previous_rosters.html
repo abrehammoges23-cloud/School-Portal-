@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Previous Calculated Rosters — Admin</title>
+  <style>
+    :root {
+      --bg-page: #F1F5F9;
+      --surface: #FFFFFF;
+      --surface-subtle: #F8FAFC;
+      --primary: #1E3A8A;
+      --primary-hover: #172554;
+      --accent: #2563EB;
+      --accent-soft: #EFF6FF;
+      --success: #059669;
+      --danger: #DC2626;
+      --text-main: #0F172A;
+      --text-muted: #64748B;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 8px;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.07);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px 18px 44px;
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.45;
+    }
+
+    .app-container { max-width: 1220px; margin: 0 auto; }
+
+    .top-header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px 22px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .brand-group { display: flex; align-items: center; gap: 12px; }
+
+    .brand-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 14px;
+      border: 1px solid #BFDBFE;
+    }
+
+    .header-title { margin: 0; font-size: 18px; font-weight: 700; }
+    .header-subtitle { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 8px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+
+    .btn-primary { background: var(--primary); color: #FFFFFF; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-accent { background: var(--accent); color: #FFFFFF; }
+    .btn-accent:hover { background: #1D4ED8; }
+    .btn-secondary { background: var(--surface); color: var(--text-main); border-color: var(--border-strong); }
+    .btn-secondary:hover { background: var(--surface-subtle); }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .panel-header {
+      padding-bottom: 16px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel-title { margin: 0; font-size: 20px; font-weight: 700; }
+    .panel-desc { margin: 4px 0 0; font-size: 13.5px; color: var(--text-muted); }
+
+    .group-card {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+
+    .group-header {
+      width: 100%;
+      background: var(--surface);
+      border: none;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+      text-align: left;
+    }
+
+    .group-header:hover { background: var(--accent-soft); }
+    .group-body { display: none; padding: 14px 18px; border-top: 1px solid var(--border); }
+    .group-body.open { display: block; }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--surface); }
+    th { background: var(--surface-subtle); padding: 10px; border-bottom: 1px solid var(--border-strong); text-align: left; }
+    td { padding: 9px 10px; border-bottom: 1px solid var(--border); }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <header class="top-header">
+      <div class="brand-group">
+        <div class="brand-badge">AR</div>
+        <div>
+          <h1 class="header-title">Previous Calculated Rosters</h1>
+          <div class="header-subtitle">Grouped by Grade Level, Section &amp; Academic Year</div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <a href="/admin/roster?view=home" class="btn btn-secondary">Roster Home</a>
+        <a href="/admin/roster?view=new" class="btn btn-accent">New Roster</a>
+        <a href="/admin/roster?view=report" class="btn btn-secondary">Report</a>
+        <a href="/admin/roster" class="btn btn-primary">Main Roster</a>
+        <a href="/admin/dashboard" class="btn btn-secondary">Dashboard</a>
+      </div>
+    </header>
+
+    <div class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">Archived Cohort Rosters</h2>
+        <p class="panel-desc">Expand a grade and section group to open, export, or inspect previous academic years.</p>
+      </div>
+
+      {% for grp in grouped_rosters %}
+      <div class="group-card">
+        <button type="button" class="group-header" onclick="toggleGroup('grp_{{ loop.index0 }}')">
+          <span>{{ grp.grade_level }} &mdash; {{ grp.section }} ({{ grp.years|length }} Academic Year{{ 's' if grp.years|length != 1 else '' }})</span>
+          <span>Expand / Collapse &#9662;</span>
+        </button>
+        <div id="grp_{{ loop.index0 }}" class="group-body {% if loop.first %}open{% endif %}">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Academic Year</th>
+                  <th>Cut-Off</th>
+                  <th>Students</th>
+                  <th>Pass</th>
+                  <th>Fail</th>
+                  <th>Class Average</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for y in grp.years %}
+                <tr>
+                  <td><strong>{{ y.academic_year }}</strong></td>
+                  <td>{{ y.cut_off_point }}</td>
+                  <td>{{ y.total_students }}</td>
+                  <td>{{ y.pass_count }}</td>
+                  <td>{{ y.fail_count }}</td>
+                  <td><strong>{{ y.class_average }}</strong></td>
+                  <td>
+                    <div class="row-actions">
+                      <a class="btn btn-accent" href="/admin/roster?roster_id={{ y.roster_id }}">Open Roster</a>
+                      <a class="btn btn-secondary" href="/admin/roster/export?roster_id={{ y.roster_id }}&fmt=xlsx">Excel</a>
+                      <a class="btn btn-secondary" href="/admin/roster/export?roster_id={{ y.roster_id }}&fmt=pdf">PDF</a>
+                      <a class="btn btn-secondary" href="/admin/roster/export?roster_id={{ y.roster_id }}&fmt=csv">CSV</a>
+                    </div>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      {% else %}
+      <p class="panel-desc">No previous calculated rosters found yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <script>
+    function toggleGroup(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle("open");
+    }
+  </script>
+</body>
+</html>
